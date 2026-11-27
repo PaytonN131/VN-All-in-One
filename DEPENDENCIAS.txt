@@ -1,0 +1,39 @@
+VN ALL-IN-ONE - DEPENDENCIAS
+
+Autor: PaytonN131
+Proyecto: https://github.com/PaytonN131/VN-All-in-One
+
+Windows y .NET Framework
+La interfaz usa WPF y .NET Framework 4.8. La captura usa Windows Graphics Capture
+y Direct3D del sistema. Sus correcciones se distribuyen con Windows Update.
+No se incluyen copias de las bibliotecas de Windows ni se cambian sus protecciones.
+
+WindowCapture.dll
+Se compila desde WindowCapture.cpp del mismo proyecto con Microsoft C++.
+La version, los compiladores y las huellas de las entradas y salidas se registran
+en build-provenance.json. No se usa inyeccion en el juego ni un empaquetador.
+
+FFmpeg y FFprobe
+Son externos y no se incluyen en el paquete. Se usan para exportar MP3 y MP4
+y consultar duraciones. Procedencia recomendada:
+https://ffmpeg.org/download.html
+https://www.gyan.dev/ffmpeg/builds/
+Paquete de WinGet: Gyan.FFmpeg (edicion Full).
+Comprueba version y procedencia antes de colocar ffmpeg.exe o ffprobe.exe junto
+al programa. La busqueda compatible de FFmpeg tambien admite PATH y WinGet.
+Las llamadas de Nitidez permiten solo protocolos file y pipe; no necesitan SFTP,
+HTTP ni otros protocolos de red. No es una garantia contra todos los fallos de FFmpeg.
+
+Aviso pendiente: el rango hasta FFmpeg 9.0.2 figura afectado por CVE-2026-107675,
+relacionado con la verificacion del servidor SFTP. La restriccion de protocolos
+evita usar SFTP desde estas llamadas, pero no convierte FFmpeg en una version
+actualizada. Actualizar solo tras verificar procedencia y compatibilidad con
+libplacebo, libmp3lame y h264_nvenc. No se instala ni actualiza nada al abrir Nitidez.
+https://nvd.nist.gov/vuln/detail/CVE-2026-107675
+
+Integridad y antivirus
+Verificar archivos.ps1 compara las huellas SHA-256 del paquete. No analiza malware
+ni demuestra la identidad del publicador si la lista tambien fuera alterada.
+No se dispone de una firma comercial de codigo. Estos cambios no certifican
+seguridad ni garantizan ausencia de falsos positivos. Las detecciones anteriores
+no se dan por resueltas. No se restauran cuarentenas ni se crean exclusiones.

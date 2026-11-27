@@ -1,5 +1,14 @@
 # Historial de versiones
 
+## 4.6.1 — Identificación y distribución verificable
+
+- Añade Acerca de con versión, autor y enlace al proyecto, y completa los datos del ejecutable y la biblioteca.
+- Genera compilaciones reproducibles con las mismas herramientas y entradas; registra sus huellas y compiladores.
+- Crea paquetes limpios mediante una lista explícita, con verificación SHA-256 y huella del ZIP.
+- Limita FFmpeg y FFprobe a archivos y canales locales; conserva filtros, audio, capturas y clips.
+- Documenta las dependencias y las detecciones pendientes sin afirmar una certificación de seguridad ni eliminar protecciones.
+
+
 ## 4.6 — Más detalle, vista previa grande y carpeta Clips
 
 ### Grabación

@@ -1,10 +1,10 @@
 # VN-All-in-One
 
-**Nitidez VN 4.6**
+**Nitidez VN 4.6.1**
 
 Ajusta la imagen de tus novelas visuales, guarda sus voces y captura tus escenas favoritas.
 
-[Descargar Nitidez VN 4.6](https://github.com/PaytonN131/VN-All-in-One/releases/tag/v4.6.0)
+[Ver versiones publicadas](https://github.com/PaytonN131/VN-All-in-One/releases)
 
 ![Nitidez VN](docs/inicio.png)
 
@@ -59,3 +59,8 @@ El cursor de Windows queda fuera de las capturas y los clips; uno dibujado dentr
 Para Windows 10 22H2 o Windows 11. Grabar clips requiere una NVIDIA compatible. Para guardar audio y clips necesitas FFmpeg; si falta, abre **Preparar FFmpeg.cmd** y sigue sus pasos. El filtro y los PNG funcionan sin él.
 
 La grabación está limitada a 30 minutos por clip y se detiene si queda poco espacio. La fluidez y el tiempo de respuesta dependen del juego y del equipo. Usa ventana o sin bordes; la pantalla completa exclusiva puede impedir que se vea el filtro.
+
+
+## Identificación de esta versión
+
+En **Acerca de** puedes consultar la versión, el autor PaytonN131 y el proyecto. Los paquetes nuevos incluyen una lista para comprobar que los archivos no cambiaron. Esta comprobación no sustituye al antivirus ni garantiza que no aparezcan alertas. No desactives la protección de Windows ni añadas excepciones para abrir el programa.

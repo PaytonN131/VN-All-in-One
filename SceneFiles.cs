@@ -84,7 +84,7 @@ static class SceneFiles {
 
     public static Process Start(string args, bool stdin) {
         var start = new ProcessStartInfo(AudioFiles.FindFfmpeg(),
-            "-hide_banner -nostats -loglevel error -abort_on empty_output+empty_output_stream -filter_threads 2 -filter_complex_threads 2 -n " + args) {
+            "-hide_banner -nostats -loglevel error -protocol_whitelist file,pipe -abort_on empty_output+empty_output_stream -filter_threads 2 -filter_complex_threads 2 -n " + args) {
             CreateNoWindow = true, UseShellExecute = false, RedirectStandardError = true,
             RedirectStandardOutput = true, RedirectStandardInput = stdin
         };
@@ -134,7 +134,7 @@ static class SceneFiles {
         try {
             string ffprobe = Path.Combine(Path.GetDirectoryName(AudioFiles.FindFfmpeg()), "ffprobe.exe");
             var info = new ProcessStartInfo(ffprobe,
-                "-v error -show_entries format=duration -of default=nw=1:nk=1 " + Quote(source)) {
+                "-v error -protocol_whitelist file,pipe -show_entries format=duration -of default=nw=1:nk=1 " + Quote(source)) {
                 CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true
             };
             using (var process = Process.Start(info)) {

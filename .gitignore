@@ -1,5 +1,6 @@
 # Archivos locales y resultados de compilación
 /dist/
+/entregas/
 /ajustes.xml
 /sesion.log
 /diagnostico/

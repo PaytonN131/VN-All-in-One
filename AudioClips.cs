@@ -73,7 +73,7 @@ static class AudioFiles {
         string temp = Path.Combine(Path.GetDirectoryName(file), ".nitidez-" + Guid.NewGuid().ToString("N") + ".part");
         try {
             var info = new ProcessStartInfo(FindFfmpeg(),
-                "-hide_banner -loglevel error -n -f s16le -ar 44100 -ac 2 -i pipe:0 -c:a libmp3lame -b:a 192k -f mp3 \"" + temp + "\"") {
+                "-hide_banner -loglevel error -protocol_whitelist file,pipe -n -f s16le -ar 44100 -ac 2 -i pipe:0 -c:a libmp3lame -b:a 192k -f mp3 \"" + temp + "\"") {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardError = true
             };
             using (var encoder = Process.Start(info)) {

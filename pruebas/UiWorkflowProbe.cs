@@ -26,13 +26,13 @@ static class UiWorkflowProbe {
             window=new ControlWindow{ShowActivated=false,ShowInTaskbar=false};window.Show();Pump();
             var ui=(FrameworkElement)window.Content;
             var tabs=(TabControl)ui.FindName("Sections");
-            if(tabs.Items.Count!=6)throw new Exception("Faltan paneles laterales.");
+            if(tabs.Items.Count!=7)throw new Exception("Faltan paneles laterales.");
             var list=(ComboBox)ui.FindName("Windows");list.Items.Clear();list.Items.Add(new Choice{Title="Novela visual — ejemplo"});list.SelectedIndex=0;
             string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);
             for(int compact=0;compact<2;compact++){
                 window.Width=compact==0?1080:880;window.Height=compact==0?860:620;
-                for(int i=0;i<6;i++){
-                    tabs.SelectedIndex=i;Pump();ui.UpdateLayout();
+                for(int i=0;i<7;i++){
+                    tabs.SelectedIndex=i;((TabItem)tabs.Items[i]).BringIntoView();Pump();ui.UpdateLayout();
                     var tab=(TabItem)tabs.Items[i];var toggle=(Button)ui.FindName("Toggle");
                     var navRect=new Rect(tab.TranslatePoint(new Point(),ui),new Size(tab.ActualWidth,tab.ActualHeight));
                     var toggleRect=new Rect(toggle.TranslatePoint(new Point(),ui),new Size(toggle.ActualWidth,toggle.ActualHeight));
