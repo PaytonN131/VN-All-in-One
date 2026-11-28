@@ -6,20 +6,31 @@
 
 ![Nitidez VN](docs/inicio.png)
 
-## Para empezar
+## Primera vez
 
-1. Extrae el paquete completo y abre **NitidezVN.exe**.
-2. Pon la novela en **ventana o sin bordes**.
-3. Selecciónala en **Inicio → Conectar juego**. El botón **+** activa el filtro.
+1. **Extrae todo el ZIP/RAR** a una carpeta y abre **NitidezVN.exe** desde allí.
+2. Abre tu novela en **ventana o sin bordes**.
+3. En **Inicio**, selecciona su ventana y pulsa **Conectar juego**. Si no aparece, pulsa **Actualizar**.
+4. **Vuelve a la novela** para ver el filtro. El botón **+** lo activa o desactiva; en **Imagen** ajustas el resultado.
+
+«En espera» significa que debes volver al juego. Antes de capturar audio o clips, espera a que su panel indique que está listo.
 
 ## Qué puedes hacer
 
 - **Imagen:** ajusta nitidez y colores, elige estilos y guarda el tuyo.
-- **Audio · tecla .:** conserva los últimos segundos, recorta y guarda como MP3.
-- **Clips · { iniciar / } detener:** graba con el filtro y abre **Editar clip** al terminar. ▶ continúa desde el cursor. **Guardar reemplaza el clip abierto por el recorte**, con el nombre elegido y un único MP4 final.
+- **Audio · tecla .:** conserva los últimos 8 segundos (ajustables). En **Editar clips**, recorta, pon nombre y guarda como MP3.
+- **Clips · { iniciar / } detener:** graba con el filtro y abre **Editar clip** al terminar. ▶ continúa desde el cursor. **Guardar reemplaza el clip abierto por el recorte**: queda un único MP4 con el nombre elegido.
 - **Capturas · tecla <:** guarda un PNG con el filtro aplicado.
 
-Cambia los atajos y activa o desactiva los sonidos en **Teclas**. **Ctrl + Alt + F8** alterna el filtro; **Ctrl + Alt + F10** cierra la app.
+Cambia atajos y sonidos en **Teclas**. **Ctrl + Alt + F8** alterna el filtro; **Ctrl + Alt + F10** cierra la app.
+
+## Ejemplo en Mashiroiro Symphony HD
+
+Misma escena, sin filtro y con los ajustes de nitidez y color aplicados. Abre cada imagen para verla completa.
+
+| Sin filtro | Con Nitidez VN |
+| :---: | :---: |
+| [![Mashiroiro sin filtro](docs/mashiroiro-sin-filtro.jpg)](docs/mashiroiro-sin-filtro.jpg) | [![Mashiroiro con Nitidez VN](docs/mashiroiro-con-filtro.png)](docs/mashiroiro-con-filtro.png) |
 
 ## Tus archivos
 
