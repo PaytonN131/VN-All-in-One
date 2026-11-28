@@ -175,6 +175,7 @@ class Choice {public IntPtr H; public uint Pid; public string Title; public stri
 
 class ControlWindow : Window {
     ComboBox windows,fps,preset,captureQuality;
+    double[] personalStyle;
     readonly ShortcutCatalog shortcuts; readonly ShortcutBinding filterKey,closeKey;
     Slider amount,brightness,contrast,saturation,warmth,gamma;
     TextBlock status,hotkeyStatus,effectState,metrics;
@@ -223,13 +224,25 @@ class ControlWindow : Window {
         foreach(int n in new[]{10,15,20,30,60})fps.Items.Add(n);fps.SelectedItem=30;
         shortcuts=new ShortcutCatalog(ui);filterKey=shortcuts.Add(ui,"Key","Alternar filtro",0x77,3,"Ctrl + Alt + F8");closeKey=shortcuts.Add(ui,"CloseKey","Cerrar Nitidez",0x79,3,"Ctrl + Alt + F10");
         ((Button)ui.FindName("ResetKeys")).Click+=delegate{shortcuts.Reset();};
-        foreach(string s in new[]{"Natural","Noche suave","Luminoso","Colores vivos","Cálido","Blanco y negro","Personalizado"})preset.Items.Add(s);preset.SelectedIndex=0;
+        foreach(string s in ImageStyles.Names)preset.Items.Add(s);preset.SelectedIndex=0;
         string pic=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","NitidezVN.ico");if(File.Exists(pic)){var frames=BitmapDecoder.Create(new Uri(pic),BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad).Frames;BitmapFrame best=frames[0];foreach(var frame in frames)if(frame.PixelWidth>best.PixelWidth)best=frame;((Image)ui.FindName("Mascot")).Source=best;}
         string ico=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","NitidezVN.ico");if(File.Exists(ico))Icon=BitmapFrame.Create(new Uri(ico));
         refresh.Click+=delegate{RefreshWindows();};start.Click+=delegate{SelectTarget();};toggle.Click+=delegate{Toggle();};
-        foreach(var slider in new[]{amount,brightness,contrast,saturation,warmth,gamma})slider.ValueChanged+=delegate{if(!applyingPreset)preset.SelectedIndex=6;UpdateFilters();};
-        preset.SelectionChanged+=delegate{if(!applyingPreset&&preset.SelectedIndex<6)ApplyPreset(preset.SelectedIndex);};
+        foreach(var slider in new[]{amount,brightness,contrast,saturation,warmth,gamma})slider.ValueChanged+=delegate{if(!applyingPreset)preset.SelectedIndex=ImageStyles.Custom;UpdateFilters();};
+        preset.SelectionChanged+=delegate{if(!applyingPreset)ApplyPreset(preset.SelectedIndex);};
         ((Button)ui.FindName("Reset")).Click+=delegate{ApplyPreset(0);};
+        ((Button)ui.FindName("SaveStyle")).Click+=delegate{
+            personalStyle=new[]{amount.Value,brightness.Value,contrast.Value,saturation.Value,warmth.Value,gamma.Value};
+            bool saved=SaveSettings();((TextBlock)ui.FindName("PersonalStyleStatus")).Text=saved?"Tu estilo quedó guardado para la próxima sesión.":"El estilo está disponible en esta sesión, pero no se pudieron guardar los ajustes en disco.";
+            if(!saved)ActionSounds.Error();
+        };
+        ((Button)ui.FindName("LoadStyle")).Click+=delegate{
+            if(personalStyle==null){((TextBlock)ui.FindName("PersonalStyleStatus")).Text="Primero ajusta la imagen y pulsa Guardar mi estilo.";return;}
+            ApplyImageValues(personalStyle,ImageStyles.Custom);((TextBlock)ui.FindName("PersonalStyleStatus")).Text="Tu estilo personal está aplicado.";
+        };
+        var confirmSounds=(CheckBox)ui.FindName("ConfirmSounds");
+        confirmSounds.Checked+=delegate{ActionSounds.Enabled=true;};confirmSounds.Unchecked+=delegate{ActionSounds.Enabled=false;};
+        ActionSounds.Enabled=confirmSounds.IsChecked==true;ActionSounds.Initialize();
         audioClips=new AudioClips(this,ui,shortcuts);
         sceneControls=new SceneControls(this,ui,()=>new SceneLook(amount.Value,brightness.Value,contrast.Value,saturation.Value,warmth.Value,gamma.Value),audioClips,shortcuts);
         LoadSettings();UpdateFilters();
@@ -265,7 +278,7 @@ class ControlWindow : Window {
         Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e){
             if(!sceneControls.CanClose()||!audioClips.CanClose()){e.Cancel=true;return;}
 
-            closing=true;restoreTargetTimer.Stop();SaveSettings();sceneControls.Dispose();audioClips.Dispose();if(timer!=null)timer.Stop();Native.UnregisterHotKey(hwnd,1);Native.UnregisterHotKey(hwnd,2);ReleaseFrame();if(overlay!=null)overlay.Close();Log("Cierre; recursos liberados.");
+            closing=true;restoreTargetTimer.Stop();SaveSettings();sceneControls.Dispose();audioClips.Dispose();ActionSounds.Dispose();if(timer!=null)timer.Stop();Native.UnregisterHotKey(hwnd,1);Native.UnregisterHotKey(hwnd,2);ReleaseFrame();if(overlay!=null)overlay.Close();Log("Cierre; recursos liberados.");
         };
     }
     void UpdateFilters(){
@@ -277,26 +290,31 @@ class ControlWindow : Window {
         ((System.Windows.Documents.Run)ui.FindName("GammaValue")).Text=gamma.Value.ToString("F2");
         if(shader!=null){shader.Amount=amount.Value;shader.Brightness=brightness.Value;shader.Contrast=contrast.Value;shader.Saturation=saturation.Value;shader.Warmth=warmth.Value;shader.Gamma=gamma.Value;}
     }
-    void ApplyPreset(int index){if(index<0||index>5)return;applyingPreset=true;try{
-        double[][] p={new[]{.7,0,1,1,0,1},new[]{.5,-.12,.95,.85,.035,1},new[]{.6,.07,1.02,1.02,0,1.08},new[]{.8,0,1.1,1.25,0,1},new[]{.6,0,1.02,1,.06,1},new[]{.7,0,1.08,0,0,1}};
-        Slider[] sliders={amount,brightness,contrast,saturation,warmth,gamma};for(int i=0;i<6;i++)sliders[i].Value=p[index][i];preset.SelectedIndex=index;
+    void ApplyPreset(int index){if(index<0||index>=ImageStyles.Values.Length||ImageStyles.Values[index]==null)return;ApplyImageValues(ImageStyles.Values[index],index);}
+    void ApplyImageValues(double[] values,int index){applyingPreset=true;try{
+        Slider[] sliders={amount,brightness,contrast,saturation,warmth,gamma};for(int i=0;i<6;i++)sliders[i].Value=values[i];preset.SelectedIndex=index;
     }finally{applyingPreset=false;}UpdateFilters();Log("Estilo: "+preset.SelectedItem);}
     void LoadSettings(){try{string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ajustes.xml");if(!File.Exists(file))return;var doc=new System.Xml.XmlDocument();doc.Load(file);var node=doc.DocumentElement;applyingPreset=true;
         Slider[] sliders={amount,brightness,contrast,saturation,warmth,gamma};string[] names={"nitidez","brillo","contraste","saturacion","temperatura","gamma"};
         for(int i=0;i<6;i++){double v;if(double.TryParse(node.GetAttribute(names[i]),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v)&&!double.IsNaN(v)&&!double.IsInfinity(v))sliders[i].Value=Math.Max(sliders[i].Minimum,Math.Min(sliders[i].Maximum,v));}
         int n;if(int.TryParse(node.GetAttribute("fps"),out n)&&fps.Items.Contains(n))fps.SelectedItem=n;if(!node.HasAttribute("atajoFiltro")){string oldKey=node.GetAttribute("tecla");int oldNumber;if(oldKey.StartsWith("F")&&int.TryParse(oldKey.Substring(1),out oldNumber)&&oldNumber>=1&&oldNumber<=12)filterKey.Legacy((uint)(0x6F+oldNumber),3,"Ctrl + Alt + "+oldKey);}filterKey.Load(node,"atajoFiltro");closeKey.Load(node,"atajoCerrar");string style=node.GetAttribute("estilo");if(preset.Items.Contains(style))preset.SelectedItem=style;else preset.SelectedIndex=6;
+        personalStyle=ImageStyles.ReadPersonal(node);
+        ((CheckBox)ui.FindName("ConfirmSounds")).IsChecked=node.GetAttribute("sonidosConfirmacion")!="false";
         audioClips.Load(node);
         sceneControls.Load(node);
         int quality;if(int.TryParse(node.GetAttribute("capturaCalidad"),out quality)&&quality>=0&&quality<captureQuality.Items.Count)captureQuality.SelectedIndex=quality;
         rememberedExe=node.GetAttribute("ultimaAplicacion");
         rememberedTitle=node.GetAttribute("ultimaVentana");rememberedGame=node.GetAttribute("nombreJuego");
     }catch(Exception ex){Log("Ajustes no cargados: "+ex.Message);}finally{applyingPreset=false;}}
-    void SaveSettings(){try{var opts=new System.Xml.XmlWriterSettings{Indent=true};using(var writer=System.Xml.XmlWriter.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ajustes.xml"),opts)){writer.WriteStartElement("ajustes");
+    bool SaveSettings(){try{var opts=new System.Xml.XmlWriterSettings{Indent=true};using(var writer=System.Xml.XmlWriter.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ajustes.xml"),opts)){writer.WriteStartElement("ajustes");
         Slider[] sliders={amount,brightness,contrast,saturation,warmth,gamma};string[] names={"nitidez","brillo","contraste","saturacion","temperatura","gamma"};for(int i=0;i<6;i++)writer.WriteAttributeString(names[i],sliders[i].Value.ToString(System.Globalization.CultureInfo.InvariantCulture));writer.WriteAttributeString("fps",fps.SelectedItem.ToString());filterKey.Save(writer,"atajoFiltro");closeKey.Save(writer,"atajoCerrar");writer.WriteAttributeString("estilo",preset.SelectedItem.ToString());writer.WriteAttributeString("capturaCalidad",captureQuality.SelectedIndex.ToString());
+        ImageStyles.WritePersonal(writer,personalStyle);
+        writer.WriteAttributeString("sonidosConfirmacion",ActionSounds.Enabled?"true":"false");
         writer.WriteAttributeString("ultimaAplicacion",rememberedExe);
         writer.WriteAttributeString("ultimaVentana",rememberedTitle);writer.WriteAttributeString("nombreJuego",rememberedGame);
         audioClips.Save(writer);sceneControls.Save(writer);writer.WriteEndElement();}
-    }catch(Exception ex){Log("No se pudieron guardar ajustes: "+ex.Message);}}
+        return true;
+    }catch(Exception ex){Log("No se pudieron guardar ajustes: "+ex.Message);return false;}}
     void SaveUiPreview(){try{var bmp=new RenderTargetBitmap((int)ui.ActualWidth,(int)ui.ActualHeight,96,96,PixelFormats.Pbgra32);bmp.Render(ui);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"diagnostico"));using(var f=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"diagnostico","interfaz.png")))png.Save(f);}catch(Exception ex){Log("Vista de interfaz: "+ex.Message);}}
     void UpdateState(string text, bool active){if(effectState.Text==text)return;effectState.Text=text;effectState.Foreground=new SolidColorBrush(active?Color.FromRgb(143,224,190):Color.FromRgb(168,166,186));toggle.Background=new SolidColorBrush(active?Color.FromRgb(56,106,91):Color.FromRgb(66,54,94));toggle.ToolTip=active?"Desactivar efecto":"Activar efecto";}
     void Toggle(){if(target==null){SelectTarget();return;}enabled=!enabled;Log("Efecto "+(enabled?"activado":"desactivado"));Tick();}

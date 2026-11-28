@@ -22,3 +22,6 @@ Los programas en pruebas se compilan con las mismas referencias y archivos que b
 El icono aportado al proyecto se describe en assets/CREDITOS.md.
 
 Para ejecutar pruebas sin tocar tus archivos, compila los programas de pruebas con /define:NITIDEZ_TESTS y establece NITIDEZ_TEST_STORAGE a una carpeta temporal del proyecto. Esa variable solo se admite en las compilaciones de prueba; el ejecutable normal usa la carpeta de usuario. QualityEncodingProbe compara la codificación con una referencia de texto y líneas. StorageMigrationProbe comprueba la migración de Videos a Clips en carpetas de prueba.
+
+
+ClipWorkflowProbe verifica el flujo 4.7 con medios sintéticos y un editor oculto: reproducción desde el cursor, posición relativa tras recortar, duración fraccionaria, renombrado sin recodificación y un único MP4 final. También prueba colisiones, reemplazo bloqueado y reversión del nombre. Comprueba los WAV de confirmación, los estilos y la persistencia del estilo personal. Usa /define:NITIDEZ_TESTS y NITIDEZ_TEST_STORAGE para aislar los archivos; incluye todos los .cs enumerados en build-provenance.json y el archivo de la prueba. No selecciona un juego ni comprueba auditivamente los altavoces.

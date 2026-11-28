@@ -126,6 +126,34 @@ static class SceneFiles {
         if(end<=start)throw new IOException("El tramo elegido está vacío.");
         RunFile("-ss "+Number(start)+" -i "+Quote(source)+" -t "+Number(end-start)+" -map 0:v:0 -map 0:a:0? "+CompatibleEncoding+" -fps_mode passthrough -movflags +faststart -f mp4",dest,1800000);
     }
+    public static string EditedDestination(string source,string requestedName) {
+        source=Path.GetFullPath(source);
+        string name=(requestedName??"").Trim();
+        if(name.EndsWith(".mp4",StringComparison.OrdinalIgnoreCase))name=name.Substring(0,name.Length-4);
+        if(String.IsNullOrWhiteSpace(name)||String.Equals(name,Path.GetFileNameWithoutExtension(source),StringComparison.Ordinal))return source;
+        string destination=Path.Combine(Path.GetDirectoryName(source),CaptureFiles.Name(name)+".mp4");
+        if(!String.Equals(source,destination,StringComparison.OrdinalIgnoreCase)&&File.Exists(destination))throw new IOException("Ya existe otro clip con ese nombre. Elige otro; no se reemplazará.");
+        return String.Equals(source,destination,StringComparison.OrdinalIgnoreCase)?source:destination;
+    }
+    public static string EditTemporary(string source){return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(source)),".vn-edit-"+Guid.NewGuid().ToString("N")+".mp4");}
+    public static void CommitEdit(string source,string temporary,string destination) {
+        source=Path.GetFullPath(source);destination=Path.GetFullPath(destination);
+        if(!File.Exists(source))throw new IOException("El clip original ya no está disponible.");
+        if(!String.Equals(Path.GetDirectoryName(source),Path.GetDirectoryName(destination),StringComparison.OrdinalIgnoreCase))throw new IOException("El clip final debe permanecer en su carpeta.");
+        bool rename=!String.Equals(source,destination,StringComparison.OrdinalIgnoreCase);
+        if(rename&&File.Exists(destination))throw new IOException("Ya existe otro clip con ese nombre. El original se conserva.");
+        if(temporary!=null){
+            temporary=Path.GetFullPath(temporary);
+            if(String.Equals(temporary,source,StringComparison.OrdinalIgnoreCase)||String.Equals(temporary,destination,StringComparison.OrdinalIgnoreCase)||!String.Equals(Path.GetDirectoryName(source),Path.GetDirectoryName(temporary),StringComparison.OrdinalIgnoreCase))throw new IOException("El archivo temporal no es válido.");
+            if(!File.Exists(temporary)||new FileInfo(temporary).Length<256)throw new IOException("El recorte no se terminó. Se conserva el original.");
+        }
+        if(rename)File.Move(source,destination);
+        try{if(temporary!=null)File.Replace(temporary,destination,null);}
+        catch(Exception error){
+            if(rename)try{File.Move(destination,source);}catch(Exception rollback){var preserved=new IOException("No se pudo completar el guardado. El archivo previo sigue en "+destination+". "+rollback.Message,error);preserved.Data["PreservedClip"]=destination;throw preserved;}
+            throw;
+        }
+    }
     public static void Preview(string source,string dest,CancellationToken cancellation){
         RunFile("-i "+Quote(source)+" -map 0:v:0 -map 0:a:0? "+CompatibleEncoding+" -movflags +faststart -f mp4",dest,1800000,cancellation);
     }

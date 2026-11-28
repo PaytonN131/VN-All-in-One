@@ -43,7 +43,9 @@ sealed class SceneControls : IDisposable {
         record = (Button)ui.FindName("SceneRecord"); screenshot = (Button)ui.FindName("SceneScreenshot"); edit = (Button)ui.FindName("SceneEdit");
         record.Click += delegate { if (recording != null) Stop(); else Start(); };
         screenshot.Click += delegate { Screenshot(); };
-        edit.Click += delegate { Edit(); };
+        edit.Click += delegate { if(File.Exists(lastVideo))OpenEditor(lastVideo);else Edit(); };
+        ((Button)ui.FindName("SceneBrowse")).Click+=delegate{Edit();};
+        ((Button)ui.FindName("EditLastQuick")).Click+=delegate{if(File.Exists(lastVideo))OpenEditor(lastVideo);};
         ((Button)ui.FindName("VideoFolder")).Click+=delegate{try{CaptureFiles.OpenFolder("Clips",target);}catch(Exception ex){notice="No se pudo abrir la carpeta: "+ex.Message;}Refresh();};
         ((Button)ui.FindName("ScreenshotFolder")).Click+=delegate{try{CaptureFiles.OpenFolder("Capturas",target);}catch(Exception ex){notice="No se pudo abrir la carpeta: "+ex.Message;}Refresh();};
         ((Button)ui.FindName("SceneRename")).Click+=delegate{
@@ -110,10 +112,16 @@ sealed class SceneControls : IDisposable {
         videoFps.IsEnabled = recording == null;
         screenshot.IsEnabled = valid && !capturing&&prepared!=null&&prepared.Ready;
         edit.IsEnabled = recording == null;
+        bool hasLast=File.Exists(lastVideo);
+        edit.Content=hasLast?"Editar último clip":"Abrir editor de clip…";
+        ((TextBlock)ui.FindName("LastVideoInfo")).Text=hasLast?"Último clip: "+Path.GetFileName(lastVideo):"Cuando termines de grabar, podrás abrir el clip aquí sin buscarlo.";
+        ((FrameworkElement)ui.FindName("LastClipBar")).Visibility=hasLast?Visibility.Visible:Visibility.Collapsed;
+        ((TextBlock)ui.FindName("LastClipName")).Text=hasLast?Path.GetFileName(lastVideo):"";
+        ((Button)ui.FindName("EditLastQuick")).IsEnabled=recording==null;
         record.Content = recording == null ? "Grabar MP4 con filtro" : recording.Stopping ? "Finalizando…" : "Detener clip";
-        if (recording != null && !recording.Stopping && !readyCuePlayed) {
+        if (recording != null && recording.HasFrames && !recording.Stopping && !readyCuePlayed) {
             readyCuePlayed = true;
-            System.Media.SystemSounds.Asterisk.Play();
+            ActionSounds.Start();
         }
         string state = recording == null ? "" : recording.Stopping ? "Finalizando MP4… " :
             "● Grabando · " + recording.Width+" × "+recording.Height+" · "+recording.RecordedElapsed.ToString(@"mm\:ss") + "  ";
@@ -150,12 +158,12 @@ sealed class SceneControls : IDisposable {
     public void Hotkey(int id) {
         if (!Valid() || Native.GetForegroundWindow() != target.H) return;
         if (id == 4) Start();
-        else if (id == 5) Stop();
+        else if (id == 5) {if(recording!=null)Stop();else{notice="No hay un clip en grabación para detener.";ActionSounds.Error();Refresh();}}
         else if (id == 6) Screenshot();
     }
 
     async void Start() {
-        if (recording != null || !Valid()||prepared==null||!prepared.Ready) return;
+        if (recording != null || !Valid()||prepared==null||!prepared.Ready) {ActionSounds.Error();return;}
         try {
             int limit = resolution.SelectedIndex==0?0:resolution.SelectedIndex==2?720:1080;
             int fps = videoFps.SelectedIndex == 1 ? 30 : 60;
@@ -167,17 +175,20 @@ sealed class SceneControls : IDisposable {
             notice = "";
             Refresh();
             lastVideo = await recording.Result;
+            if(!readyCuePlayed)ActionSounds.Start();
+            ActionSounds.Success();
             notice = "Clip con filtro guardado en " + lastVideo;
             if(recording.CompletionNotice!=null)notice=recording.CompletionNotice+"\n"+notice;
-        } catch (Exception ex) { notice = "No se pudo grabar: " + ex.GetBaseException().Message; }
+        } catch (Exception ex) { notice = "No se pudo grabar: " + ex.GetBaseException().Message;ActionSounds.Error(); }
         finally { audioClips.ReleaseVideoAudio(); recording = null; Refresh(); }
     }
 
     void Stop() { if (recording != null) recording.Stop(); }
 
     async void Screenshot() {
-        if (!Valid() || capturing) return;
+        if (!Valid() || capturing) {ActionSounds.Error();return;}
         capturing = true; notice = "";
+        ActionSounds.Start();
         Refresh();
         try {
             SceneLook settings = look();
@@ -192,27 +203,39 @@ sealed class SceneControls : IDisposable {
                 catch{if(path!=null&&File.Exists(path))File.Delete(path);throw;}
             });
             notice = "Captura guardada en " + path;
-        } catch (Exception ex) { notice = "No se pudo guardar la captura: " + ex.GetBaseException().Message; }
+            ActionSounds.Success();
+        } catch (Exception ex) { notice = "No se pudo guardar la captura: " + ex.GetBaseException().Message;ActionSounds.Error(); }
         finally { capturing = false; Refresh(); }
     }
 
     void Edit() {
-        if (editor != null) { editor.Activate(); return; }
         try {
             Directory.CreateDirectory(SceneFiles.Clips);
             var file = new Microsoft.Win32.OpenFileDialog { Title = "Abrir clip para recortar",
                 Filter = "Clip MP4 (*.mp4)|*.mp4", InitialDirectory = File.Exists(lastVideo)?Path.GetDirectoryName(lastVideo):SceneFiles.Clips,
                 FileName = File.Exists(lastVideo) ? Path.GetFileName(lastVideo) : "" };
             if (file.ShowDialog(owner) != true) return;
-            editor = new SceneEditor(owner, ui.Resources, file.FileName,target==null?null:CaptureFiles.Game(target));
-            editor.Recycled += delegate(string path) {
-                if (String.Equals(path, lastVideo, StringComparison.OrdinalIgnoreCase)) lastVideo = null;
-                notice = "Enviado a la Papelera: " + Path.GetFileName(path);
+            OpenEditor(file.FileName);
+        } catch (Exception ex) { notice = "No se pudo abrir el editor: " + ex.Message;ActionSounds.Error(); Refresh(); }
+    }
+
+    void OpenEditor(string path) {
+        if(editor!=null){
+            if(String.Equals(editor.CurrentFile,path,StringComparison.OrdinalIgnoreCase)||editor.Busy){editor.Activate();return;}
+            if(editor.HasPendingEdits&&MessageBox.Show(editor,"¿Abrir el otro clip sin aplicar los ajustes pendientes?\nEl archivo anterior se conserva como está guardado.","Cambiar de clip",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            editor.Close();
+        }
+        try {
+            editor = new SceneEditor(owner, ui.Resources, path,target==null?null:CaptureFiles.Game(target));
+            editor.Saved+=delegate(string previous,string saved){lastVideo=saved;notice="Clip actualizado: "+Path.GetFileName(saved);Refresh();};
+            editor.Recycled += delegate(string removedPath) {
+                if (String.Equals(removedPath, lastVideo, StringComparison.OrdinalIgnoreCase)) lastVideo = null;
+                notice = "Enviado a la Papelera: " + Path.GetFileName(removedPath);
                 Refresh();
             };
             editor.Closed += delegate { editor = null; };
             editor.Show();
-        } catch (Exception ex) { notice = "No se pudo abrir el editor: " + ex.Message; Refresh(); }
+        } catch (Exception ex) { notice = "No se pudo abrir el editor: " + ex.Message;ActionSounds.Error(); Refresh(); }
     }
 
     public bool CanClose() {
@@ -229,163 +252,4 @@ sealed class SceneControls : IDisposable {
     }
 
     public void Dispose() { timer.Stop(); Unregister(); if(prepared!=null)prepared.Dispose(); if (editor != null) editor.Close(); }
-}
-
-sealed class SceneEditor : Window {
-    readonly string source;
-    readonly string outputFolder;
-    readonly TextBox fileName=new TextBox{IsReadOnly=false,Cursor=System.Windows.Input.Cursors.IBeam,Margin=new Thickness(0,5,0,8)};
-    readonly Button folderButton=new Button{Content="Abrir carpeta"};
-    readonly MediaElement media = new MediaElement { LoadedBehavior = MediaState.Manual,
-        UnloadedBehavior = MediaState.Close, ScrubbingEnabled = true, Stretch = Stretch.Uniform };
-    readonly Slider position = new Slider(), start = new Slider(), end = new Slider();
-    readonly TextBlock positionTime=new TextBlock{Margin=new Thickness(0,0,0,10)};
-    readonly TextBlock trimInfo = new TextBlock(), status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-    readonly Button play = new Button { Content = "▶", ToolTip = "Reproducir tramo", FontSize = 18 },
-        stop = new Button { Content = "■", ToolTip = "Detener", FontSize = 18 },
-        save = new Button { Content = "Guardar recorte MP4" },
-        recycle = new Button { Content = "Enviar a la Papelera", ToolTip = "Quita de Clips el MP4 abierto" },
-        markStart = new Button { Content = "Marcar inicio aquí" },
-        markEnd = new Button { Content = "Marcar final aquí" };
-    readonly DispatcherTimer timer;
-    readonly System.Threading.CancellationTokenSource previewCancellation=new System.Threading.CancellationTokenSource();
-    string previewPath;
-    bool preparingPreview;
-    bool ready, updating, playing, closed, exporting, removing;
-    public bool Busy { get { return exporting || removing; } }
-    public event Action<string> Recycled;
-
-    public SceneEditor(Window owner, ResourceDictionary style, string source,string game=null) {
-        Owner = owner; this.source = source; Resources.MergedDictionaries.Add(style);
-        outputFolder=CaptureFiles.Inside(source,SceneFiles.Clips)?Path.GetDirectoryName(source):CaptureFiles.Folder("Clips",game??"Otros");
-        Title = "Nitidez VN · Editar clip"; Width = Math.Min(1880,SystemParameters.WorkArea.Width-30);
-        Height = Math.Min(1020, SystemParameters.WorkArea.Height - 25);
-        MinWidth = 940; MinHeight = 680; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.FromRgb(33,29,38)); Foreground = Brushes.White;
-        Grid main;StackPanel side;EditorLayout.ClipShell(this,"Editar clip",Path.GetFileName(source),out main,out side);
-        media.SnapsToDevicePixels=true;media.UseLayoutRounding=true;
-        var preview=new Border{Background=Brushes.Black,Child=media,CornerRadius=new CornerRadius(8),Margin=new Thickness(0,0,0,12)};main.Children.Add(preview);
-        var transport=new StackPanel();Grid.SetRow(transport,1);main.Children.Add(transport);
-        transport.Children.Add(position);transport.Children.Add(positionTime);play.Content="▶ Ver selección";stop.Content="■ Detener";EditorLayout.Buttons(transport,play,stop);
-        var trim=EditorLayout.Card(side,"1. Elige qué conservar");trim.Children.Add(EditorLayout.Note("Busca el momento en la vista previa y marca el inicio y el final."));
-        trim.Children.Add(new TextBlock{Text="Inicio"});trim.Children.Add(start);markStart.Margin=new Thickness(0,4,0,14);trim.Children.Add(markStart);
-        trim.Children.Add(new TextBlock{Text="Final"});trim.Children.Add(end);markEnd.Margin=new Thickness(0,4,0,8);trim.Children.Add(markEnd);trimInfo.Margin=new Thickness(0,8,0,0);trimInfo.TextWrapping=TextWrapping.Wrap;trim.Children.Add(trimInfo);        var output=EditorLayout.Card(side,"2. Guarda el recorte");output.Children.Add(EditorLayout.Note("Nombre del nuevo archivo, sin .mp4. El clip original se conserva."));fileName.Text="Recorte_"+DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");output.Children.Add(fileName);EditorLayout.SaveButton(save);output.Children.Add(save);folderButton.Margin=new Thickness(0,0,0,14);output.Children.Add(folderButton);output.Children.Add(EditorLayout.Note("Se guarda en la carpeta del juego, sin límite de peso."));
-        var message=EditorLayout.Card(side,"Estado");message.Children.Add(status);
-        recycle.Content="Enviar original a la Papelera";recycle.Margin=new Thickness(0,0,0,10);side.Children.Add(recycle);
-        side.Children.Add(EditorLayout.Note("Esta opción retira el clip que abriste. Guardar un recorte crea otro archivo."));
-        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
-        timer.Tick += delegate {
-            if (media.Position.TotalSeconds >= end.Value) { Pause(); Seek(end.Value); }
-            else SetPosition(media.Position.TotalSeconds);
-        };
-        media.MediaOpened += async delegate {
-            double fallback = media.NaturalDuration.HasTimeSpan ? media.NaturalDuration.TimeSpan.TotalSeconds : 0;
-            Pause();
-            double duration = await Task.Run(() => SceneFiles.Duration(source, fallback));
-            if (closed || removing) return;
-            if (duration <= 0) { status.Text = "El clip no informó su duración."; return; }
-            updating = true;
-            start.Maximum = end.Maximum = position.Maximum = duration;
-            end.Value = duration; start.Value = 0;
-            updating = false; ready = duration > 0;
-            var dpi=VisualTreeHelper.GetDpi(this);media.MaxWidth=media.NaturalVideoWidth/dpi.DpiScaleX;media.MaxHeight=media.NaturalVideoHeight/dpi.DpiScaleY;
-            Pause(); Seek(0); UpdateControls();
-        };
-        media.MediaFailed += delegate(object sender, ExceptionRoutedEventArgs e) {
-            if(previewPath==null&&!preparingPreview){LoadFallbackPreview();return;}
-            ready = false; Pause(); status.Text = "No se pudo reproducir el clip: " + e.ErrorException.Message; UpdateControls();
-        };
-        media.MediaEnded += delegate { Pause(); Seek(end.Value); };
-        position.ValueChanged += delegate { if (ready && !updating) { Pause(); media.Position = TimeSpan.FromSeconds(position.Value);positionTime.Text=String.Format("Posición {0:F2} s / {1:F2} s",position.Value,end.Maximum); } };
-        start.ValueChanged += delegate { Adjust(true); };
-        end.ValueChanged += delegate { Adjust(false); };
-        play.Click += delegate { if (playing) Pause(); else { Seek(start.Value); media.Play(); playing = true; timer.Start(); } };
-        stop.Click += delegate { Pause(); Seek(start.Value); };
-        markStart.Click += delegate { start.Value = position.Value; };
-        markEnd.Click += delegate { end.Value = position.Value; };
-        save.Click += async delegate { await Export(); };
-        folderButton.Click+=delegate{try{CaptureFiles.OpenPath(outputFolder);}catch(Exception ex){status.Text="No se pudo abrir la carpeta: "+ex.Message;}};
-        recycle.Click += async delegate { await RecycleVideo(); };
-        Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) { if (Busy) e.Cancel = true; };
-        Closed += delegate { closed = true; previewCancellation.Cancel();timer.Stop(); media.Close();DeletePreview(); };
-        Deactivated += delegate { Pause(); };
-        UpdateControls();
-        media.Source=new Uri(source);media.Play();
-    }
-
-    async void LoadFallbackPreview(){await LoadPreview();}
-    void DeletePreview(){try{if(previewPath!=null&&File.Exists(previewPath))File.Delete(previewPath);}catch(IOException){}}
-    async Task LoadPreview(){
-        preparingPreview=true;UpdateControls();status.Text="Preparando vista previa… El clip original conserva su calidad.";
-        previewPath=Path.Combine(Path.GetTempPath(),"Nitidez-previa-"+Guid.NewGuid().ToString("N")+".mp4");
-        try{
-            await Task.Run(()=>SceneFiles.Preview(source,previewPath,previewCancellation.Token));
-            if(closed){DeletePreview();return;}
-            media.Source=new Uri(previewPath);status.Text="Vista previa lista. El recorte se guarda desde el original, sin reducir su calidad.";media.Play();
-        }catch(OperationCanceledException){DeletePreview();}
-        catch(Exception ex){if(!closed)status.Text="No se pudo preparar la vista previa: "+ex.GetBaseException().Message;DeletePreview();}
-        finally{preparingPreview=false;if(!closed)UpdateControls();}
-    }
-
-    void SetPosition(double seconds) {
-        updating = true; position.Value = seconds; updating = false;positionTime.Text=String.Format("Posición {0:F2} s / {1:F2} s",seconds,end.Maximum);
-    }
-    void Seek(double seconds) { if (ready) { media.Position = TimeSpan.FromSeconds(seconds); SetPosition(seconds); } }
-    void Pause() { timer.Stop(); media.Pause(); playing = false; }
-
-    void Adjust(bool movedStart) {
-        if (updating || !ready) return;
-        Pause();
-        updating = true;
-        double minimum = Math.Min(1.0 / 30, end.Maximum);
-        if (movedStart) start.Value = Math.Min(start.Value, end.Value - minimum);
-        else end.Value = Math.Max(end.Value, start.Value + minimum);
-        updating = false;
-        Seek(movedStart ? start.Value : end.Value);
-        UpdateControls();
-    }
-
-    void UpdateControls() {
-        position.IsEnabled = start.IsEnabled = end.IsEnabled = play.IsEnabled = stop.IsEnabled =
-            markStart.IsEnabled = markEnd.IsEnabled = save.IsEnabled = ready && !Busy;
-        recycle.IsEnabled = !Busy && !preparingPreview && IsManagedVideo() && File.Exists(source);
-        fileName.IsEnabled=ready&&!Busy;
-        trimInfo.Text = String.Format("Inicio {0:F2} s  ·  Final {1:F2} s  ·  Recorte {2:F2} s", start.Value, end.Value, end.Value - start.Value);
-    }
-
-    async Task Export() {
-        if (!ready || Busy) return;
-        Pause(); exporting = true; UpdateControls(); status.Text = "Exportando el recorte…";
-        try {
-            double first = start.Value, last = end.Value;
-            string file=CaptureFiles.AvailableOutput(outputFolder,fileName.Text,".mp4","Recorte_"+DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
-            await Task.Run(() => SceneFiles.Trim(source, file, first, last));
-            status.Text = "Guardado en " + file;
-        } catch (Exception ex) { status.Text = "No se pudo guardar: " + ex.GetBaseException().Message; }
-        finally { exporting = false; UpdateControls(); }
-    }
-
-    bool IsManagedVideo() {
-        return CaptureFiles.Inside(source,SceneFiles.Clips);
-    }
-
-    async Task RecycleVideo() {
-        if (Busy || !IsManagedVideo()) return;
-        if (MessageBox.Show(this, "¿Enviar este clip a la Papelera?\n\n" + Path.GetFileName(source),
-            "Nitidez VN", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        removing = true; ready = false; Pause(); media.Close(); UpdateControls();
-        try {
-            await Task.Delay(150); // Let the preview release its file handle.
-            SceneFiles.Recycle(new WindowInteropHelper(this).Handle, source);
-        } catch (Exception ex) {
-            status.Text = "No se pudo enviar a la Papelera: " + ex.GetBaseException().Message;
-            removing = false; UpdateControls();
-            media.Source = new Uri(previewPath??source); media.Play();
-            return;
-        }
-        removing = false;
-        var handler = Recycled;
-        if (handler != null) handler(source);
-        Close();
-    }
 }

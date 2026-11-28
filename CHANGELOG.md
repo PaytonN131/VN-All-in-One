@@ -1,5 +1,15 @@
 # Historial de versiones
 
+## 4.7.0 — Confirmaciones y edición de un único clip
+
+- Añade avisos breves de inicio, final y error para capturas, audio y clips, con opción de desactivarlos. La reproducción se procesa fuera del hilo de captura.
+- Permite abrir el último clip directamente al terminar, sin un selector de archivos ni abrir un editor sobre la partida automáticamente.
+- ▶ continúa desde el cursor; incorpora pausa, repetición de selección, revisión de los últimos tres segundos y pasos de 0,1 s.
+- Guardar reemplaza el clip por el tramo elegido y permite cambiar su nombre; no deja una segunda copia final. Un cambio solo de nombre no recodifica. Colisiones y fallos conservan los datos previos.
+- Consulta la duración precisa con FFprobe para evitar perder fracciones de segundo en la línea de tiempo.
+- Añade cinco estilos de imagen y permite guardar y recuperar un estilo personal sin nuevos efectos de procesamiento.
+
+
 ## 4.6.1 — Identificación y distribución verificable
 
 - Añade Acerca de con versión, autor y enlace al proyecto, y completa los datos del ejecutable y la biblioteca.

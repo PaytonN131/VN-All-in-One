@@ -11,7 +11,7 @@ if ((Get-AuthenticodeSignature -LiteralPath $csc).Status -ne 'Valid') { throw 'N
 $fx = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $refs = @('System.dll','System.Core.dll','System.Xml.dll','System.Xaml.dll','System.Drawing.dll','System.Windows.Forms.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','WPF\WindowsFormsIntegration.dll') | ForEach-Object { '/r:' + (Join-Path $fx $_) }
 & "$root\build-capture.ps1" -OutputDirectory $out
-$sourceNames = @('VersionInfo.cs','NitidezVN.cs','GameAudio.cs','AudioClips.cs','SceneFiles.cs','SceneControls.cs','WindowDisplay.cs','PreparedScene.cs','Shortcuts.cs','CaptureFiles.cs','EditorLayout.cs')
+$sourceNames = @('VersionInfo.cs','NitidezVN.cs','GameAudio.cs','AudioClips.cs','SceneFiles.cs','SceneControls.cs','SceneEditor.cs','ActionSounds.cs','ImageStyles.cs','WindowDisplay.cs','PreparedScene.cs','Shortcuts.cs','CaptureFiles.cs','EditorLayout.cs')
 $sources = $sourceNames | ForEach-Object { Join-Path $root $_ }
 $options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/deterministic+','/langversion:5','/codepage:65001',"/pathmap:$root=/_/VN-All-in-One","/resource:$root\Interfaz.xaml,Interfaz.xaml","/win32icon:$root\assets\NitidezVN.ico","/win32manifest:$root\app.manifest")
 & $csc $options "/out:$out\NitidezVN.exe" $refs $sources

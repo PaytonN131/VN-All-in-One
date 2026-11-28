@@ -355,13 +355,14 @@ sealed class ClipEditor : Window {
             string folder=CaptureFiles.Folder("Grabaciones",clip.Game);
             string file=CaptureFiles.AvailableOutput(folder,fileName.Text,".mp3",CaptureFiles.DefaultName(clip.Game));
             int first = clip.Start, last = clip.End;
-            Exporting = true; UpdateControls(); status.Text = "Exportando MP3…";
+            Exporting = true; UpdateControls(); status.Text = "Exportando MP3…";ActionSounds.Start();
             await Task.Run(() => AudioFiles.Export(clip, first, last, file));
             LastSaved = file;
             status.Text = "Guardado en " + LastSaved;
+            ActionSounds.Success();
             clips.Remove(clip);
             SelectLast();
-        } catch (Exception ex) { status.Text = "No se pudo guardar: " + ex.GetBaseException().Message; }
+        } catch (Exception ex) { status.Text = "No se pudo guardar: " + ex.GetBaseException().Message;ActionSounds.Error(); }
         finally { Exporting = false; UpdateControls(); }
     }
 }
@@ -385,7 +386,7 @@ sealed class AudioClips : IDisposable {
     ClipEditor editor;
     IntPtr hwnd;
     bool registered, hotkeyAttempted;
-    string notice;
+    string notice,lastReportedAudioError;
 
     public AudioClips(Window owner, FrameworkElement ui, ShortcutCatalog shortcuts) {
         this.owner = owner; this.ui = ui;
@@ -432,7 +433,7 @@ sealed class AudioClips : IDisposable {
     }
     public void Select(Choice game) {
         if (target != null && target.H == game.H && target.Pid == game.Pid && audio != null && audio.Error == null) return;
-        StopCapture(); target = game; notice = null; Start();
+        StopCapture(); target = game; notice = null;lastReportedAudioError=null; Start();
     }
     void Start() {
         if (target == null || enabled.IsChecked != true) return;
@@ -468,6 +469,8 @@ sealed class AudioClips : IDisposable {
         }
         bool focused = target != null && Native.GetForegroundWindow() == target.H;
         bool ready = enabled.IsChecked == true && audio != null && audio.Running;
+        if(audio!=null&&audio.Error!=null&&audio.Error!=lastReportedAudioError&&enabled.IsChecked==true){lastReportedAudioError=audio.Error;ActionSounds.Error();}
+        if(ready)lastReportedAudioError=null;
         if (!focused || !ready) Unregister();
         else if (!hotkeyAttempted && hwnd != IntPtr.Zero) {
             hotkeyAttempted = true;
@@ -489,14 +492,16 @@ sealed class AudioClips : IDisposable {
     }
 
     public void CaptureClip() {
-        if (audio == null || audio.Ring == null || !audio.Running || target == null || Native.GetForegroundWindow() != target.H) return;
-        if (clips.Count >= Limit) notice = "Hay 5 clips pendientes. Guarda o descarta uno para seguir capturando.";
+        if (audio == null || audio.Ring == null || !audio.Running || target == null || Native.GetForegroundWindow() != target.H) {ActionSounds.Error();return;}
+        if (clips.Count >= Limit) {notice = "Hay 5 clips pendientes. Guarda o descarta uno para seguir capturando.";ActionSounds.Error();}
         else {
             byte[] samples = audio.Ring.Snapshot();
-            if (samples.Length < AudioRing.BytesPerSecond / 50) notice = "Aún no hay audio disponible.";
+            if (samples.Length < AudioRing.BytesPerSecond / 50) {notice = "Aún no hay audio disponible.";ActionSounds.Error();}
             else {
+                ActionSounds.Start();
                 clips.Add(new AudioClip(samples, CaptureFiles.Game(target)));
                 notice = String.Format("Clip capturado · {0:F2} s · abre Editar clips al terminar.", (double)samples.Length / AudioRing.BytesPerSecond);
+                ActionSounds.Success();
             }
         }
         UpdateStatus();
