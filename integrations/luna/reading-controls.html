@@ -1,0 +1,34 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:transparent;color:#f6eaf1;font:12px 'Segoe UI',sans-serif;overflow:hidden}
+details{width:100%}summary{margin-left:auto;width:91px;list-style:none;cursor:pointer;padding:3px 8px;line-height:16px;border-radius:8px;background:#403247;color:#fff;user-select:none}
+summary::-webkit-details-marker{display:none}.panel{clear:both;margin-top:3px;padding:3px 8px;background:#27222e;border:1px solid #806278;border-radius:10px;max-height:calc(100vh - 28px);overflow:auto}
+.row{display:flex;align-items:center;gap:7px;margin:2px 0;height:14px;font-size:11px;line-height:14px}.row label{width:64px;flex:none}.row input{width:100%;height:12px;min-width:55px;accent-color:#c591b4}.row output{width:36px;text-align:right;flex:none}
+.presets{display:flex;gap:7px;margin-top:3px}button{flex:1;border:1px solid #82647e;background:#49374b;color:#fff;padding:1px 4px;line-height:14px;font-size:11px;border-radius:5px;cursor:pointer}button:hover{background:#674b64}small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+<details id="controls"><summary title="Personalizar el brillo de Luna">☀ Brillo</summary><section class="panel" aria-label="Brillo y lectura">
+<div class="row"><label for="brightness">Brillo</label><input id="brightness" type="range" min="35" max="100" value="100"><output id="brightness-value">100%</output></div>
+<div class="row"><label for="contrast">Contraste</label><input id="contrast" type="range" min="80" max="125" value="100"><output id="contrast-value">100%</output></div>
+<div class="row"><label for="saturation">Color</label><input id="saturation" type="range" min="0" max="120" value="100"><output id="saturation-value">100%</output></div>
+<div class="presets"><button id="original">Original</button><button id="soft">Suave</button><button id="night">Noche</button></div><small id="status">Los cambios se guardan automáticamente.</small>
+</section></details>
+<script>
+(function(){
+ 'use strict';
+ const key='vn-reading-v1', limits={brightness:[35,100],contrast:[80,125],saturation:[0,120]};
+ const controls=document.getElementById('controls');
+ function normalize(raw){const values={};for(const name of Object.keys(limits)){const n=Number(raw&&raw[name]);values[name]=Math.max(limits[name][0],Math.min(limits[name][1],Number.isFinite(n)?Math.round(n):100));}return values;}
+ let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+ let values=normalize(saved);
+ function publish(save){
+   for(const name of Object.keys(limits)){document.getElementById(name).value=values[name];document.getElementById(name+'-value').textContent=values[name]+'%';}
+   if(save)try{localStorage.setItem(key,JSON.stringify(values));document.getElementById('status').textContent='Guardado · pulsa Brillo para cerrar.';}catch(e){document.getElementById('status').textContent='Aplicado; no se pudo recordar el ajuste.';}
+   parent.postMessage({type:'vn-reading-v1',values,open:controls.open},'*');
+ }
+ for(const name of Object.keys(limits))document.getElementById(name).addEventListener('input',()=>{values=normalize(Object.assign({},values,{[name]:document.getElementById(name).value}));publish(true);});
+ for(const [id,preset] of [['original',[100,100,100]],['soft',[80,100,95]],['night',[60,100,85]]])document.getElementById(id).addEventListener('click',()=>{values=normalize(Object.fromEntries(Object.keys(limits).map((name,i)=>[name,preset[i]])));publish(true);});
+ controls.addEventListener('toggle',()=>publish(false));
+ window.addEventListener('message',event=>{if(event.source===parent&&event.data&&event.data.type==='vn-reading-ready')publish(false);});
+ publish(false);
+})();
+</script></html>

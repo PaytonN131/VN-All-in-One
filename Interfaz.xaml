@@ -96,10 +96,7 @@
     <CheckBox x:Name="IncludeLuna" Content="Mostrar Luna en capturas y clips" Margin="0,14,0,10"/>
     <TextBlock Text="Actívalo para guardar también la traducción. Solo se incluye la parte de Luna dentro del juego. Déjalo desactivado para guardar únicamente la novela. Se aplica al próximo PNG o clip." Style="{StaticResource Help}" Margin="0"/>
    </StackPanel></Border>
-   <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Mientras juegas" Style="{StaticResource Subhead}"/>
-    <CheckBox x:Name="AdaptLuna" Content="Adaptar brillo de Luna al filtro" Margin="0,14,0,10"/>
-    <TextBlock Text="Atenúa Luna al oscurecer la novela en un modo GPU. No aplica nitidez ni cambia el color del texto; conserva un brillo mínimo para leerlo. Si también incluyes Luna al guardar, se usa este brillo. No modifica la configuración de Luna." Style="{StaticResource Help}" Margin="0"/>
-   </StackPanel></Border>
+   <TextBlock Text="El brillo y los colores de la traducción se ajustan desde Luna Translator. Nitidez conserva ese aspecto al guardar." Style="{StaticResource Help}"/>
    <TextBlock x:Name="LunaStatus" Text="Conecta tu novela y vuelve al juego para comprobar Luna." Style="{StaticResource Help}"/>
    <TextBlock Text="Mantén Luna visible y permite su captura en sus propios ajustes. Si Windows impide capturarla, se avisará." Style="{StaticResource Help}"/>
   </StackPanel></TabItem>

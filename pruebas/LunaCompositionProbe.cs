@@ -78,7 +78,7 @@ static class LunaCompositionProbe {
                 Console.WriteLine("PASS: 90 muestras de tamaño alternante sin descubrir la caja original; desactivación libera las sesiones.");
             }
             uint pid=(uint)Process.GetCurrentProcess().Id;var choice=new Choice{H=new WindowInteropHelper(game).Handle,Pid=pid,Title=game.Title};
-            var preferences=new LunaPreferences{Current=new LunaOptions(true,true,.55f)};
+            var preferences=new LunaPreferences{Current=new LunaOptions(true)};
             using(var prepared=new PreparedScene(choice,preferences)){
                 watch.Restart();while(!prepared.Ready){if(prepared.Error!=null||watch.ElapsedMilliseconds>5000)throw new Exception(prepared.Error??"Captura no lista");Pump(15);}
                 var task=prepared.Photo(new SceneLook(.4,-.2,1,1,0,1,preferences.Current));while(!task.IsCompleted)Pump(15);
@@ -104,7 +104,6 @@ static class LunaCompositionProbe {
                 capture.SetLuna(new IntPtr[0],1);Photo(capture,area,true);
                 Console.WriteLine("PASS: Luna parcialmente fuera del juego, captura protegida rechazada y retorno a solo juego.");
             }
-            if(LunaOptions.BrightnessGain(-1,1,1)!=.55f||LunaOptions.BrightnessGain(0,1,1)!=1||LunaOptions.BrightnessGain(1,1,1)!=1)throw new Exception("Límites de legibilidad incorrectos.");
             return 0;
         }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
         finally{if(overlay!=null)overlay.Close();if(childProcess!=null&&!childProcess.HasExited){File.WriteAllText(handleFile+".stop","");childProcess.WaitForExit(3000);}if(game!=null)game.Close();}

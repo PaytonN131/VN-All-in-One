@@ -1,6 +1,6 @@
 # VN-All-in-One
 
-**Nitidez VN 4.8.1** · Filtros, audio y clips para novelas visuales.
+**Nitidez VN 4.8.2** · Filtros, audio y clips para novelas visuales.
 
 [Versiones publicadas](https://github.com/PaytonN131/VN-All-in-One/releases)
 
@@ -21,7 +21,7 @@
 - **Audio · tecla .:** conserva los últimos 8 segundos (ajustables). En **Editar clips**, recorta, pon nombre y guarda como MP3.
 - **Clips · { iniciar / } detener:** graba con el filtro y abre **Editar clip** al terminar. ▶ continúa desde el cursor. **Guardar reemplaza el clip abierto por el recorte**: queda un único MP4 con el nombre elegido.
 - **Capturas · tecla <:** guarda un PNG con el filtro aplicado.
-- **Luna:** incluye la traducción en capturas y clips si quieres. También puedes adaptar su brillo al filtro en un modo GPU, manteniendo el texto legible. Coloca Luna dentro de la novela y permite su captura en sus ajustes.
+- **Luna:** incluye la traducción en capturas y clips si quieres. Coloca Luna dentro de la novela y permite su captura en sus ajustes.
 
 Cambia atajos y sonidos en **Teclas**. **Ctrl + Alt + F8** alterna el filtro; **Ctrl + Alt + F10** cierra la app.
 

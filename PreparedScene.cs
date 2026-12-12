@@ -60,7 +60,7 @@ sealed class PreparedScene : IDisposable {
     void ConfigureLuna(WindowCapture capture,LunaOptions options,SD.Rectangle area){
         if(options.Include){
             if(!lunaInitialized||lunaRefresh.ElapsedMilliseconds>=100){luna.Refresh();lunaInitialized=true;lunaRefresh.Restart();}
-            capture.SetLuna(luna.Overlapping(area),options.Adapt?options.Gain:1);
+            capture.SetLuna(luna.Overlapping(area),1);
         }else capture.SetLuna(new IntPtr[0],1,false);
     }
     SceneFrame Frame(WindowCapture capture,SceneLook look,int width,int height,byte[] buffer=null,bool strict=false) {
@@ -115,8 +115,10 @@ sealed class PreparedScene : IDisposable {
                                 active.CompletionNotice="La ventana cambió de resolución. Se guardó este clip sin estirar la imagen; inicia otro para usar el nuevo tamaño.";
                                 active.Stop();
                             }else{
-                                var frame=Frame(capture,active.Look,active.Width,active.Height,active.TakeBuffer());
+                                var buffer=active.TakeBuffer();
+                                var frame=Frame(capture,active.Look,active.Width,active.Height,buffer,active.Look.Luna.Include&&!active.HasFrames);
                                 if(frame!=null){if(frame.LunaIssue!=null)active.CompletionNotice=frame.LunaIssue;active.Add(frame.Pixels);}
+                                else active.ReturnBuffer(buffer);
                             }
                         }
                     }
@@ -127,9 +129,10 @@ sealed class PreparedScene : IDisposable {
                             gameReady=Frame(capture,neutral,area.Width,area.Height)!=null;
                             if(gameReady){warmWidth=area.Width;warmHeight=area.Height;}
                         }else capture.Pump(area);
-                        ConfigureLuna(capture,lunaPreferences.Current,area);capture.WarmLuna(area);
-                        var state=capture.LunaState;LunaNotice=lunaPreferences.Current.Include?state.Issue:null;
-                        Ready=gameReady&&(!lunaPreferences.Current.Include||state.Complete);
+                        // Luna is an export layer only. Do not capture it during
+                        // normal play: Windows would show its capture indicator.
+                        ConfigureLuna(capture,LunaOptions.Off,area);LunaNotice=null;
+                        Ready=gameReady;
                     }
                     wake.WaitOne(active==null&&pending==null?16:1);
                 }
@@ -173,6 +176,7 @@ sealed class FastSceneRecording {
     public TimeSpan Elapsed { get { return clock.Elapsed; } }
     public bool FrameDue { get {return clock.Elapsed.TotalSeconds*fps>=count;} }
     public byte[] TakeBuffer(){byte[] data;return buffers.TryTake(out data)?data:new byte[checked(Width*Height*4)];}
+    public void ReturnBuffer(byte[] data){buffers.Add(data);}
     public TimeSpan RecordedElapsed { get {return clock.Elapsed;} }
     public FastSceneRecording(GameAudio audio,SceneLook look,string output,int width,int height,int fps,int limit=1080,int sourceWidth=0,int sourceHeight=0) {
         this.audio=audio;Look=look;this.output=output;Width=width;Height=height;this.fps=fps;

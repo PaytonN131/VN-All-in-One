@@ -14,6 +14,8 @@
 *.zip
 *.part
 *.pendiente
+__pycache__/
+*.pyc
 /pruebas/v*/
 /pruebas/ajustes.xml
 /pruebas/sesion.log

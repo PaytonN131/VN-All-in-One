@@ -49,12 +49,12 @@ static class UiWorkflowProbe {
             Press(photo,window,Key.F6);
             if(photo.Text!=before||!((TextBlock)ui.FindName("ShortcutStatus")).Text.Contains("ya se usa"))throw new Exception("No se rechazó el atajo duplicado.");
             typeof(ControlWindow).GetMethod("SaveSettings",Private).Invoke(window,null);
-            if(((CheckBox)ui.FindName("IncludeLuna")).IsChecked==true||((CheckBox)ui.FindName("AdaptLuna")).IsChecked==true)throw new Exception("Luna debe empezar desactivada.");
-            ((CheckBox)ui.FindName("IncludeLuna")).IsChecked=true;((CheckBox)ui.FindName("AdaptLuna")).IsChecked=true;
+            if(((CheckBox)ui.FindName("IncludeLuna")).IsChecked==true||ui.FindName("AdaptLuna")!=null)throw new Exception("Luna debe empezar desactivada.");
+            ((CheckBox)ui.FindName("IncludeLuna")).IsChecked=true;
             ((Slider)ui.FindName("Brightness")).Value=-.3;
             window.Close();window=new ControlWindow{ShowActivated=false,ShowInTaskbar=false};window.Show();Pump();ui=(FrameworkElement)window.Content;
-            if(((CheckBox)ui.FindName("IncludeLuna")).IsChecked!=true||((CheckBox)ui.FindName("AdaptLuna")).IsChecked!=true)throw new Exception("Las opciones de Luna no se conservaron.");
-            ((CheckBox)ui.FindName("IncludeLuna")).IsChecked=false;((CheckBox)ui.FindName("AdaptLuna")).IsChecked=false;
+            if(((CheckBox)ui.FindName("IncludeLuna")).IsChecked!=true)throw new Exception("Las opciones de Luna no se conservaron.");
+            ((CheckBox)ui.FindName("IncludeLuna")).IsChecked=false;
             if(!((TextBox)ui.FindName("VideoStartKey")).Text.Contains("F6"))throw new Exception("No se conservó el atajo al reabrir.");
             ((Button)ui.FindName("ResetKeys")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if(((TextBox)ui.FindName("VideoStartKey")).Text!="{")throw new Exception("No se restauraron las teclas originales.");

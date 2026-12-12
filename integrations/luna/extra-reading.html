@@ -1,0 +1,22 @@
+<!-- VN_READING_CUSTOM_START -->
+<script>
+(function(){
+ 'use strict';
+ if(document.getElementById('vn-reading-frame'))return;
+ const frame=document.createElement('iframe');frame.id='vn-reading-frame';frame.title='Brillo y lectura de Luna';
+ frame.src='__VN_READING_URL__';
+ frame.style.cssText='position:fixed;right:8px;top:4px;width:94px;height:32px;border:0;background:transparent;z-index:2147483000;';
+ const style=document.createElement('style');style.id='vn-manual-reading-style';document.head.appendChild(style);
+ window.addEventListener('message',event=>{
+   if(event.source!==frame.contentWindow||!event.data||event.data.type!=='vn-reading-v1')return;
+   const raw=event.data.values||{},limits={brightness:[35,100],contrast:[80,125],saturation:[0,120]},v={};
+   for(const name of Object.keys(limits)){const n=Number(raw[name]);v[name]=Math.max(limits[name][0],Math.min(limits[name][1],Number.isFinite(n)?n:100))/100;}
+   const effect=`brightness(${v.brightness}) contrast(${v.contrast}) saturate(${v.saturation})`;
+   style.textContent='#luna_root_div,#bg-layer,body::before{filter:'+effect+';}';
+   frame.style.width=event.data.open?'320px':'94px';frame.style.height=event.data.open?Math.max(90,Math.min(218,window.innerHeight-8))+'px':'32px';
+ });
+ frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'vn-reading-ready'},'*'));
+ document.body.appendChild(frame);
+})();
+</script>
+<!-- VN_READING_CUSTOM_END -->

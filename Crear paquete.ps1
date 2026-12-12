@@ -22,6 +22,14 @@ foreach ($name in @('Verificar archivos.ps1','Preparar FFmpeg.cmd','DEPENDENCIAS
 $readme = Join-Path $root 'README.md'
 if (!(Test-Path -LiteralPath $readme)) { $readme = Join-Path $root 'LEEME.md' }
 Copy-Item -LiteralPath $readme -Destination (Join-Path $folder 'LEEME.md')
+$luna=Join-Path $root 'integrations\luna'
+if(Test-Path -LiteralPath $luna){
+    $lunaOut=Join-Path $folder 'Luna - Brillo'
+    New-Item -ItemType Directory -Path $lunaOut | Out-Null
+    foreach($name in @('Instalar ajustes.ps1','reading-controls.html','extra-reading.html','LEEME.md')){
+        Copy-Item -LiteralPath (Join-Path $luna $name) -Destination $lunaOut
+    }
+}
 $files = @(Get-ChildItem -LiteralPath $folder -Recurse -File | Sort-Object FullName | ForEach-Object {
     [ordered]@{path=$_.FullName.Substring($folder.Length+1).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
 })
