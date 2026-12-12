@@ -465,7 +465,7 @@ class ControlWindow : Window {
                 Saturation=(float)saturation.Value, Warmth=(float)warmth.Value, Gamma=(float)gamma.Value
             };
             var opts=lunaPreferences.Current;
-            gpuCapture.SetLuna(opts.Adapt?luna.Overlapping(bounds):new IntPtr[0],opts.Adapt?opts.Gain:1);
+            gpuCapture.SetLuna(opts.Adapt?luna.Overlapping(bounds):new IntPtr[0],opts.Adapt?opts.Gain:1,opts.Adapt);
             fresh=gpuCapture.Present(overlay.VideoHwnd,bounds,w,h,filter);
         }
         if(fresh){

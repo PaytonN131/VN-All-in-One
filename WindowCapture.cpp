@@ -13,6 +13,7 @@
 #include <cstring>
 #include <memory>
 #include <vector>
+#include <algorithm>
 
 using namespace winrt;
 using namespace winrt::Windows::Graphics;
@@ -70,15 +71,20 @@ struct WindowFrames {
     std::vector<std::unique_ptr<WindowFrames>> layers;
     std::vector<HWND> layerWindows;
     ULONGLONG retryLuna{};
+    ULONGLONG lastRequested{};
+    bool lunaLayer{},layerFault{};
+    UINT layerSessionsCreated{};
     float lunaGain{1};
     int lunaVisible{},lunaReady{};
     HRESULT lunaError{S_OK};
+    bool lunaGeometryPending{};
 #ifdef NITIDEZ_CAPTURE_TESTS
     bool failPresentation{};
     bool simulateBusy{true};
 #endif
 
     explicit WindowFrames(HWND hwnd, WindowFrames* parent=nullptr) : window(hwnd) {
+        lunaLayer=parent!=nullptr;
         if(parent){device=parent->device;context=parent->context;interop=parent->interop;}
         else {
         check_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
@@ -175,7 +181,7 @@ void main(uint3 p : SV_DispatchThreadID) {
             frame = nullptr;
             pool.Recreate(interop, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, size);
             poolSize = size;
-            cachedFrame = false;
+            if(!lunaLayer)cachedFrame = false; // Keep Luna's last dimmed image during a resize.
             return false;
         }
         RECT bounds{};
@@ -326,16 +332,34 @@ float4 lunaColor(Vertex v) : SV_Target {
         srv=nullptr;context->PSSetShaderResources(0,1,&srv);
     }
 
-    void SetLayers(HWND* windows,int count,float gain){
+    void SetLayers(HWND* windows,int count,float gain,bool enabled=true){
         if(count<0||count>8||!(gain>=0.1f&&gain<=1))throw hresult_error(E_INVALIDARG);
         std::vector<HWND> next;if(count)next.assign(windows,windows+count);
+        if(!enabled)next.clear();
         if(gain!=lunaGain){lunaGain=gain;contentPending=true;}
+        if(!enabled){
+            if(!layers.empty()||!layerWindows.empty())contentPending=true;
+            layers.clear();layerWindows.clear();lunaError=S_OK;lunaVisible=lunaReady=0;return;
+        }
+        auto now=GetTickCount64();
+        // Reordering, tooltips and transient hiding must not restart every WGC
+        // session (and flash Windows' capture indicator on each new dialogue).
+        layers.erase(std::remove_if(layers.begin(),layers.end(),[&](auto const& layer){
+            bool wanted=std::find(next.begin(),next.end(),layer->window)!=next.end();
+            if(wanted)layer->lastRequested=now;
+            return !enabled||!IsWindow(layer->window)||(!wanted&&now-layer->lastRequested>=10000)||
+                (layer->layerFault&&now>=retryLuna);
+        }),layers.end());
         if(next==layerWindows&&(!FAILED(lunaError)||GetTickCount64()<retryLuna))return;
-        layers.clear();layerWindows=next;lunaError=S_OK;lunaVisible=lunaReady=0;contentPending=true;
+        layerWindows=next;lunaError=S_OK;lunaVisible=lunaReady=0;contentPending=true;
         for(auto hwnd:next)try{
             DWORD affinity{};
             if(GetWindowDisplayAffinity(hwnd,&affinity)&&affinity!=0)throw hresult_error(E_ACCESSDENIED);
-            layers.push_back(std::make_unique<WindowFrames>(hwnd,this));
+            auto existing=std::find_if(layers.begin(),layers.end(),[&](auto const& layer){return layer->window==hwnd;});
+            if(existing!=layers.end())continue;
+            if(layers.size()>=8){auto unused=std::find_if(layers.begin(),layers.end(),[&](auto const& layer){return std::find(next.begin(),next.end(),layer->window)==next.end();});if(unused!=layers.end())layers.erase(unused);}
+            auto layer=std::make_unique<WindowFrames>(hwnd,this);layer->lastRequested=now;
+            layers.push_back(std::move(layer));++layerSessionsCreated;
         }catch(...){lunaError=to_hresult();retryLuna=GetTickCount64()+2000;}
     }
 
@@ -344,20 +368,26 @@ float4 lunaColor(Vertex v) : SV_Target {
         return rect;
     }
     void WarmLayers(RECT area){
-        lunaVisible=lunaReady=0;
+        lunaVisible=lunaReady=0;lunaGeometryPending=false;
         for(auto& layer:layers){
             RECT overlap{},rect=LayerBounds(layer->window);
-            if(!IsWindow(layer->window)||!IsWindowVisible(layer->window)||IsIconic(layer->window)||!IntersectRect(&overlap,&rect,&area)){
+            bool wanted=std::find(layerWindows.begin(),layerWindows.end(),layer->window)!=layerWindows.end();
+            if(!wanted||!IsWindow(layer->window)||!IsWindowVisible(layer->window)||IsIconic(layer->window)||!IntersectRect(&overlap,&rect,&area)){
                 if(layer->pending){contentPending=true;layer->pending=false;}continue;
             }
             ++lunaVisible;
             try{
                 DWORD affinity{};
                 if(GetWindowDisplayAffinity(layer->window,&affinity)&&affinity!=0){layer->pending=false;throw hresult_error(E_ACCESSDENIED);}
-                if(layer->CaptureFrame(rect))contentPending=true;
+                bool fresh=layer->CaptureFrame(rect);
+                if(fresh)contentPending=true;
                 if(layer->cachedFrame){++lunaReady;layer->pending=true;}
-            }catch(...){lunaError=to_hresult();retryLuna=GetTickCount64()+2000;}
-            if(std::memcmp(&rect,&layer->lastArea,sizeof(rect))!=0){layer->lastArea=rect;contentPending=true;}
+                if(layer->inWidth!=UINT(rect.right-rect.left)||layer->inHeight!=UINT(rect.bottom-rect.top))lunaGeometryPending=true;
+                // Moving a window keeps its pixels; resizing must wait for the
+                // matching texture rather than stretch text or reveal bright Luna.
+                if(fresh||(layer->inWidth==UINT(rect.right-rect.left)&&layer->inHeight==UINT(rect.bottom-rect.top)))
+                    if(std::memcmp(&rect,&layer->lastArea,sizeof(rect))!=0){layer->lastArea=rect;contentPending=true;}
+            }catch(...){if(!layer->layerFault)retryLuna=GetTickCount64()+2000;layer->layerFault=true;lunaError=to_hresult();}
         }
     }
     RECT lastArea{};
@@ -370,7 +400,10 @@ float4 lunaColor(Vertex v) : SV_Target {
         context->VSSetShader(vertex.get(),nullptr,0);context->PSSetShader(lunaShader.get(),nullptr,0);
         context->OMSetBlendState(lunaBlend.get(),nullptr,0xffffffff);context->OMSetRenderTargets(1,&target,nullptr);
         float sx=float(width)/(area.right-area.left),sy=float(height)/(area.bottom-area.top);
-        for(auto& layer:layers){
+        for(auto hwnd:layerWindows){
+            auto found=std::find_if(layers.begin(),layers.end(),[&](auto const& layer){return layer->window==hwnd;});
+            if(found==layers.end())continue;
+            auto& layer=*found;
             if(!layer->pending||!layer->cachedFrame)continue;
             auto rect=layer->lastArea;
             D3D11_VIEWPORT vp{(rect.left-area.left)*sx,(rect.top-area.top)*sy,(rect.right-rect.left)*sx,(rect.bottom-rect.top)*sy,0,1};
@@ -395,7 +428,7 @@ float4 lunaColor(Vertex v) : SV_Target {
     bool Snapshot(RECT area, BYTE* pixels, UINT width, UINT height, FilterSettings settings,bool strict=false) {
         CaptureFrame(area);WarmLayers(area);
         if(strict&&FAILED(lunaError))throw hresult_error(lunaError);
-        if(strict&&lunaReady<lunaVisible)return false;
+        if(strict&&(lunaReady<lunaVisible||lunaGeometryPending))return false;
         if(!cachedFrame||inWidth!=UINT(area.right-area.left)||inHeight!=UINT(area.bottom-area.top))return false;
         SetupShaders();EnsurePhoto(width,height);
         if(!photoRead){D3D11_TEXTURE2D_DESC desc{};photo->GetDesc(&desc);
@@ -467,7 +500,7 @@ float4 lunaColor(Vertex v) : SV_Target {
     bool Present(HWND host, RECT area, UINT width, UINT height, FilterSettings settings) {
         if (CaptureFrame(area)) contentPending = true;
         WarmLayers(area);
-        UINT displayWidth=layers.empty()?width:UINT(area.right-area.left),displayHeight=layers.empty()?height:UINT(area.bottom-area.top);
+        UINT displayWidth=layerWindows.empty()?width:UINT(area.right-area.left),displayHeight=layerWindows.empty()?height:UINT(area.bottom-area.top);
         settings.stepX = 1.0f / width; settings.stepY = 1.0f / height;
         bool unchanged = swapChain && host == displayWindow && displayWidth == surfaceWidth && displayHeight == surfaceHeight &&
             std::memcmp(&settings, &lastSettings, sizeof(settings)) == 0;
@@ -534,14 +567,17 @@ extern "C" __declspec(dllexport) HRESULT NVPump(void* capture,RECT area) noexcep
     try{return static_cast<WindowFrames*>(capture)->CaptureFrame(area)?S_OK:S_FALSE;}
     catch(...){return to_hresult();}
 }
-extern "C" __declspec(dllexport) HRESULT NVSetLuna(void* capture,HWND* windows,int count,float gain) noexcept {
-    try{static_cast<WindowFrames*>(capture)->SetLayers(windows,count,gain);return S_OK;}catch(...){return to_hresult();}
+extern "C" __declspec(dllexport) HRESULT NVSetLuna(void* capture,HWND* windows,int count,float gain,int enabled) noexcept {
+    try{static_cast<WindowFrames*>(capture)->SetLayers(windows,count,gain,enabled!=0);return S_OK;}catch(...){return to_hresult();}
 }
 extern "C" __declspec(dllexport) HRESULT NVWarmLuna(void* capture,RECT area) noexcept {
     try{static_cast<WindowFrames*>(capture)->WarmLayers(area);return S_OK;}catch(...){return to_hresult();}
 }
 extern "C" __declspec(dllexport) void NVLunaState(void* capture,int* visible,int* ready,HRESULT* error) noexcept {
     auto c=static_cast<WindowFrames*>(capture);*visible=c->lunaVisible;*ready=c->lunaReady;*error=c->lunaError;
+}
+extern "C" __declspec(dllexport) void NVLunaSessionCounts(void* capture,UINT* created,UINT* retained) noexcept {
+    auto c=static_cast<WindowFrames*>(capture);*created=c->layerSessionsCreated;*retained=UINT(c->layers.size());
 }
 extern "C" __declspec(dllexport) HRESULT NVSnapshotLuna(void* capture,RECT area,BYTE* pixels,UINT width,UINT height,FilterSettings const* settings,int strict) noexcept {
     try{return static_cast<WindowFrames*>(capture)->Snapshot(area,pixels,width,height,*settings,strict!=0)?S_OK:S_FALSE;}catch(...){return to_hresult();}

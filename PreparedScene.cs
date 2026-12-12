@@ -61,7 +61,7 @@ sealed class PreparedScene : IDisposable {
         if(options.Include){
             if(!lunaInitialized||lunaRefresh.ElapsedMilliseconds>=100){luna.Refresh();lunaInitialized=true;lunaRefresh.Restart();}
             capture.SetLuna(luna.Overlapping(area),options.Adapt?options.Gain:1);
-        }else capture.SetLuna(new IntPtr[0],1);
+        }else capture.SetLuna(new IntPtr[0],1,false);
     }
     SceneFrame Frame(WindowCapture capture,SceneLook look,int width,int height,byte[] buffer=null,bool strict=false) {
         uint pid;Native.GetWindowThreadProcessId(target.H,out pid);

@@ -29,6 +29,7 @@ static class LunaCompositionProbe {
             exit.Tick+=delegate{
                 ((TextBlock)((Grid)child.Content).Children[1]).Text="Traducción de Luna · "+(++counter);
                 if(File.Exists(args[1]+".move")){child.Left=60;child.Top=180;}
+                if(File.Exists(args[1]+".resize"))child.Height=counter%2==0?190:150;
                 if(File.Exists(args[1]+".stop")||life.ElapsedMilliseconds>45000){exit.Stop();child.Close();Application.Current.Shutdown();}
             };exit.Start();Application.Current.Run();return 0;}
         Window game=null;Process childProcess=null;Overlay overlay=null;string handleFile=null;
@@ -56,6 +57,25 @@ static class LunaCompositionProbe {
                 if(presented==0||!capture.LunaState.Complete)throw new Exception("Falló la presentación GPU con Luna a resolución nativa.");
                 overlay.Close();overlay=null;
                 Console.WriteLine("PASS: composición GPU, alpha premultiplicado, transparencia, brillo independiente, apagado y presentación 180p + texto nativo; "+presented+" presentaciones.");
+                using(var auxiliary=new System.Windows.Forms.Form()){
+                    var second=auxiliary.Handle;capture.SetLuna(new[]{luna,second},.55f);
+                    uint created=capture.LunaSessionCounts[0];
+                    for(int i=0;i<60;i++){
+                        capture.SetLuna(i%3==0?new[]{second,luna}:i%3==1?new[]{luna}:new IntPtr[0],.55f);
+                        capture.WarmLuna(area);Pump(5);
+                    }
+                    capture.SetLuna(new[]{luna,second},.55f);
+                    if(capture.LunaSessionCounts[0]!=created)throw new Exception("Se reinició la captura de Luna al cambiar el orden o esconderse.");
+                    Console.WriteLine("PASS: 60 cambios de lista/orden/visibilidad sin crear nuevas sesiones de Luna.");
+                }
+                capture.SetLuna(new[]{luna},.55f);Photo(capture,area,true);
+                File.WriteAllText(handleFile+".resize","");int gaps=0;
+                for(int i=0;i<90;i++){capture.WarmLuna(area);if(capture.LunaState.Ready==0)gaps++;Pump(12);}
+                File.Delete(handleFile+".resize");
+                if(gaps!=0)throw new Exception("El cambio de tamaño descubrió Luna sin atenuar: "+gaps);
+                capture.SetLuna(new IntPtr[0],1,false);
+                if(capture.LunaSessionCounts[1]!=0)throw new Exception("No se liberaron las capas al desactivar.");
+                Console.WriteLine("PASS: 90 muestras de tamaño alternante sin descubrir la caja original; desactivación libera las sesiones.");
             }
             uint pid=(uint)Process.GetCurrentProcess().Id;var choice=new Choice{H=new WindowInteropHelper(game).Handle,Pid=pid,Title=game.Title};
             var preferences=new LunaPreferences{Current=new LunaOptions(true,true,.55f)};
