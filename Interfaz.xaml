@@ -96,7 +96,17 @@
     <CheckBox x:Name="IncludeLuna" Content="Mostrar Luna en capturas y clips" Margin="0,14,0,10"/>
     <TextBlock Text="Actívalo para guardar también la traducción. Solo se incluye la parte de Luna dentro del juego. Déjalo desactivado para guardar únicamente la novela. Se aplica al próximo PNG o clip." Style="{StaticResource Help}" Margin="0"/>
    </StackPanel></Border>
-   <TextBlock Text="El brillo y los colores de la traducción se ajustan desde Luna Translator. Nitidez conserva ese aspecto al guardar." Style="{StaticResource Help}"/>
+   <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Brillo manual de Luna" Style="{StaticResource Subhead}"/>
+    <TextBlock Text="Ajusta aquí el texto y su recuadro. Luna no muestra botones sobre la novela; estos controles no se incluyen al guardar." Style="{StaticResource Help}"/>
+    <TextBlock Text="Brillo del texto y del fondo" Style="{StaticResource Label}"/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="55"/></Grid.ColumnDefinitions><Slider x:Name="LunaReadingBrightness" Minimum="35" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Brillo manual de Luna"/><TextBlock x:Name="LunaReadingBrightnessValue" Grid.Column="1" Text="100%" HorizontalAlignment="Right"/></Grid>
+    <TextBlock Text="Contraste" Style="{StaticResource Label}"/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="55"/></Grid.ColumnDefinitions><Slider x:Name="LunaReadingContrast" Minimum="80" Maximum="125" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Contraste de Luna"/><TextBlock x:Name="LunaReadingContrastValue" Grid.Column="1" Text="100%" HorizontalAlignment="Right"/></Grid>
+    <TextBlock Text="Intensidad del color" Style="{StaticResource Label}"/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="55"/></Grid.ColumnDefinitions><Slider x:Name="LunaReadingColor" Minimum="0" Maximum="120" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Color de Luna"/><TextBlock x:Name="LunaReadingColorValue" Grid.Column="1" Text="100%" HorizontalAlignment="Right"/></Grid>
+    <WrapPanel Margin="0,18,0,0"><Button x:Name="LunaReadingOriginal" Content="Original" Margin="0,0,8,8"/><Button x:Name="LunaReadingSoft" Content="Suave" Margin="0,0,8,8"/><Button x:Name="LunaReadingNight" Content="Noche" Margin="0,0,8,8"/><Button x:Name="LunaReadingApply" Content="Aplicar a Luna" Margin="0,0,0,8"/></WrapPanel>
+    <TextBlock x:Name="LunaReadingStatus" Text="Abre Luna y elige un ajuste. Texto y fondo conservan su transparencia." Style="{StaticResource Help}" Margin="0,8,0,0"/>
+   </StackPanel></Border>
    <TextBlock x:Name="LunaStatus" Text="Conecta tu novela y vuelve al juego para comprobar Luna." Style="{StaticResource Help}"/>
    <TextBlock Text="Mantén Luna visible y permite su captura en sus propios ajustes. Si Windows impide capturarla, se avisará." Style="{StaticResource Help}"/>
   </StackPanel></TabItem>

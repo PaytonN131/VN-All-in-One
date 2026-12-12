@@ -106,6 +106,11 @@ class LunaWindows {
         var result=new List<IntPtr>();for(int i=handles.Count-1;i>=0;i--)if(Rectangles[i].IntersectsWith(area))result.Add(handles[i]);
         if(result.Count>8)result.RemoveRange(0,result.Count-8);return result.ToArray();
     }
+    public IntPtr TopmostAnchor(SD.Rectangle area){
+        var windows=Overlapping(area);if(windows.Length==0)return IntPtr.Zero;
+        foreach(var window in windows)if((Native.GetWindowLong(window,-20)&8)==0)return IntPtr.Zero;
+        return windows[0]; // Enumeration is reversed: place below the lowest Luna window.
+    }
     public bool Owns(IntPtr h){uint pid;Native.GetWindowThreadProcessId(h,out pid);return processes.Contains(pid);}
     public void Refresh(){
         if(!initialized||refresh.ElapsedMilliseconds>=1000){
@@ -180,6 +185,7 @@ class Choice {public IntPtr H; public uint Pid; public string Title; public stri
 
 class ControlWindow : Window {
     readonly LunaPreferences lunaPreferences=new LunaPreferences();
+    readonly LunaReadingControls lunaReading;
     CheckBox includeLuna;
     TextBlock lunaStatus;
     ComboBox windows,fps,preset,captureQuality;
@@ -254,6 +260,7 @@ class ControlWindow : Window {
         audioClips=new AudioClips(this,ui,shortcuts);
         includeLuna=(CheckBox)ui.FindName("IncludeLuna");lunaStatus=(TextBlock)ui.FindName("LunaStatus");
         includeLuna.Checked+=delegate{UpdateLunaOptions();};includeLuna.Unchecked+=delegate{UpdateLunaOptions();};
+        lunaReading=new LunaReadingControls(ui);
         sceneControls=new SceneControls(this,ui,()=>new SceneLook(amount.Value,brightness.Value,contrast.Value,saturation.Value,warmth.Value,gamma.Value,lunaPreferences.Current),audioClips,shortcuts,lunaPreferences);
         LoadSettings();UpdateFilters();
         restoreTargetTimer.Interval=TimeSpan.FromSeconds(1);
@@ -288,7 +295,7 @@ class ControlWindow : Window {
         Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e){
             if(!sceneControls.CanClose()||!audioClips.CanClose()){e.Cancel=true;return;}
 
-            closing=true;restoreTargetTimer.Stop();SaveSettings();sceneControls.Dispose();audioClips.Dispose();ActionSounds.Dispose();if(timer!=null)timer.Stop();Native.UnregisterHotKey(hwnd,1);Native.UnregisterHotKey(hwnd,2);ReleaseFrame();if(overlay!=null)overlay.Close();Log("Cierre; recursos liberados.");
+            closing=true;restoreTargetTimer.Stop();lunaReading.Dispose();SaveSettings();sceneControls.Dispose();audioClips.Dispose();ActionSounds.Dispose();if(timer!=null)timer.Stop();Native.UnregisterHotKey(hwnd,1);Native.UnregisterHotKey(hwnd,2);ReleaseFrame();if(overlay!=null)overlay.Close();Log("Cierre; recursos liberados.");
         };
     }
     void UpdateFilters(){
@@ -317,6 +324,7 @@ class ControlWindow : Window {
         personalStyle=ImageStyles.ReadPersonal(node);
         ((CheckBox)ui.FindName("ConfirmSounds")).IsChecked=node.GetAttribute("sonidosConfirmacion")!="false";
         includeLuna.IsChecked=node.GetAttribute("incluirLuna")=="true";
+        lunaReading.Load(node);
         audioClips.Load(node);
         sceneControls.Load(node);
         int quality;if(int.TryParse(node.GetAttribute("capturaCalidad"),out quality)&&quality>=0&&quality<captureQuality.Items.Count)captureQuality.SelectedIndex=quality;
@@ -328,6 +336,7 @@ class ControlWindow : Window {
         ImageStyles.WritePersonal(writer,personalStyle);
         writer.WriteAttributeString("sonidosConfirmacion",ActionSounds.Enabled?"true":"false");
         writer.WriteAttributeString("incluirLuna",includeLuna.IsChecked==true?"true":"false");
+        lunaReading.Save(writer);
         writer.WriteAttributeString("ultimaAplicacion",rememberedExe);
         writer.WriteAttributeString("ultimaVentana",rememberedTitle);writer.WriteAttributeString("nombreJuego",rememberedGame);
         audioClips.Save(writer);sceneControls.Save(writer);writer.WriteEndElement();}
@@ -473,8 +482,13 @@ class ControlWindow : Window {
                 throw new Exception("La ventana no entregó imagen por GPU. Prueba Escritorio · Compatibilidad.");
             status.Text="Esperando el primer fotograma…";return;
         }
-        overlay.ProtectLuna(bounds,luna.Rectangles);
+        var lunaAnchor=luna.TopmostAnchor(bounds);
+        overlay.ProtectLuna(bounds,lunaAnchor==IntPtr.Zero?(IEnumerable<SD.Rectangle>)luna.Rectangles:new SD.Rectangle[0]);
         overlay.Place(bounds.X,bounds.Y,bounds.Width,bounds.Height);
+        // Keep the filtered game behind Luna's transparent pixels. Rectangular
+        // holes exposed the original, brighter game under the whole Luna box.
+        if(lunaAnchor!=IntPtr.Zero&&!Native.SetWindowPos(overlay.Hwnd,lunaAnchor,0,0,0,0,0x10|0x1|0x2))
+            overlay.ProtectLuna(bounds,luna.Rectangles);
         lunaStatus.Text=luna.Rectangles.Count==0?"Luna no está visible. Abre su caja de traducción sobre la novela.":"Luna visible. Su aspecto se configura desde Luna; Nitidez solo la incluye al guardar si activas la opción.";
         UpdateState("ACTIVO",true);
         const string active="Filtro aplicado a la ventana seleccionada.";

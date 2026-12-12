@@ -3,17 +3,19 @@
 (function(){
  'use strict';
  if(document.getElementById('vn-reading-frame'))return;
- const frame=document.createElement('iframe');frame.id='vn-reading-frame';frame.title='Brillo y lectura de Luna';
- frame.src='__VN_READING_URL__';
- frame.style.cssText='position:fixed;right:8px;top:4px;width:94px;height:32px;border:0;background:transparent;z-index:2147483000;';
+ const frame=document.createElement('iframe');frame.id='vn-reading-frame';frame.setAttribute('aria-hidden','true');
+ frame.src='__VN_READING_URL__';frame.style.cssText='display:none;width:0;height:0;border:0;';
  const style=document.createElement('style');style.id='vn-manual-reading-style';document.head.appendChild(style);
+ const backgroundInfo=__VN_READING_BACKGROUND__;
+ const background=document.createElement('div');background.id='vn-reading-background';background.setAttribute('aria-hidden','true');
+ background.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:-10000;background:'+backgroundInfo.color+';border-radius:'+backgroundInfo.radius+'px;';
+ document.body.appendChild(background);
  window.addEventListener('message',event=>{
-   if(event.source!==frame.contentWindow||!event.data||event.data.type!=='vn-reading-v1')return;
+   if(event.source!==frame.contentWindow||!event.data||event.data.type!=='vn-reading-v2')return;
    const raw=event.data.values||{},limits={brightness:[35,100],contrast:[80,125],saturation:[0,120]},v={};
    for(const name of Object.keys(limits)){const n=Number(raw[name]);v[name]=Math.max(limits[name][0],Math.min(limits[name][1],Number.isFinite(n)?n:100))/100;}
    const effect=`brightness(${v.brightness}) contrast(${v.contrast}) saturate(${v.saturation})`;
-   style.textContent='#luna_root_div,#bg-layer,body::before{filter:'+effect+';}';
-   frame.style.width=event.data.open?'320px':'94px';frame.style.height=event.data.open?Math.max(90,Math.min(218,window.innerHeight-8))+'px':'32px';
+   style.textContent='body{isolation:isolate}#luna_root_div,#bg-layer,#vn-reading-background,body::before{filter:'+effect+';}';
  });
  frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'vn-reading-ready'},'*'));
  document.body.appendChild(frame);

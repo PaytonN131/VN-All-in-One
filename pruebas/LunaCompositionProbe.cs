@@ -30,7 +30,7 @@ static class LunaCompositionProbe {
                 ((TextBlock)((Grid)child.Content).Children[1]).Text="Traducción de Luna · "+(++counter);
                 if(File.Exists(args[1]+".move")){child.Left=60;child.Top=180;}
                 if(File.Exists(args[1]+".resize"))child.Height=counter%2==0?190:150;
-                if(File.Exists(args[1]+".stop")||life.ElapsedMilliseconds>45000){exit.Stop();child.Close();Application.Current.Shutdown();}
+                if(File.Exists(args[1]+".stop")||life.ElapsedMilliseconds>120000){exit.Stop();child.Close();Application.Current.Shutdown();}
             };exit.Start();Application.Current.Run();return 0;}
         Window game=null;Process childProcess=null;Overlay overlay=null;string handleFile=null;
         try{

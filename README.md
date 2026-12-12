@@ -1,6 +1,6 @@
 # VN-All-in-One
 
-**Nitidez VN 4.8.2** · Filtros, audio y clips para novelas visuales.
+**Nitidez VN 4.8.3** · Filtros, audio y clips para novelas visuales.
 
 [Versiones publicadas](https://github.com/PaytonN131/VN-All-in-One/releases)
 

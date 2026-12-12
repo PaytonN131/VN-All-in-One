@@ -1,11 +1,11 @@
-# Brillo en Luna
+# Brillo de Luna sin controles sobre el juego
 
-Agrega el botón **☀ Brillo** en la esquina superior derecha de la caja de Luna Translator. Ábrelo para ajustar brillo, contraste y color, o elegir **Original**, **Suave** o **Noche**. Pulsa de nuevo **Brillo** para cerrar el panel. Los valores se recuerdan en ese PC.
+Abre **Nitidez > Luna > Brillo manual de Luna**. Allí ajustas brillo, contraste y color, con los botones **Original**, **Suave** y **Noche**. El ajuste afecta tanto al texto como al recuadro de fondo. La caja de Luna no muestra botones ni menús, tampoco al grabar o tomar una captura.
 
-Se usa la personalización HTML que ofrece Luna con su motor WebView. No se modifican sus archivos internos ni sus comprobaciones de integridad. Tampoco se captura la pantalla, se cambia la fuente o se reduce la opacidad de la ventana.
+El complemento usa la personalización HTML admitida por Luna con su motor WebView. No cambia archivos internos ni verificaciones de integridad. Conserva el color y la transparencia del fondo, que ahora se dibuja dentro de esa personalización para poder ajustar su brillo.
 
-Para instalarlo en otro PC: cierra Luna y ejecuta `Instalar ajustes.ps1 -LunaDirectory "ruta de Luna"`. Se conserva el HTML personalizado anterior y se crea un respaldo dentro de `userconfig/respaldo-brillo-*`. Ese respaldo es privado y no debe compartirse: incluye la configuración anterior de Luna.
+Para otro PC: cierra Luna y ejecuta `Instalar ajustes.ps1 -LunaDirectory "ruta de Luna"`. Usa Nitidez 4.8.3 o posterior. Los respaldos se guardan en `userconfig/respaldo-brillo-*`: son privados y no deben compartirse. No publiques tus configuraciones de Luna.
 
-Para deshacerlo, con Luna cerrada restaura `extrahtml.html` y `config.json` desde ese respaldo. Si antes no había `extrahtml.html`, basta con desactivar la personalización HTML desde los ajustes de texto de Luna.
+Para deshacerlo, con Luna cerrada restaura `extrahtml.html`, `config.json` y `ui_settings.json` desde el respaldo. Si antes no había HTML personalizado, desactívalo desde los ajustes de texto de Luna.
 
-Es un ajuste local, no una función oficial de Luna Translator. Las actualizaciones o el borrado de los datos de WebView pueden restablecer el brillo.
+Es una personalización local, no una función oficial de Luna Translator. Los controles se comunican con ella mediante un pequeño archivo local; no se abre ningún servidor ni se usa Internet.
