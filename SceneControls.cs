@@ -29,10 +29,12 @@ sealed class SceneControls : IDisposable {
     bool attempted, capturing, readyCuePlayed;
     FastSceneRecording recording;
     PreparedScene prepared;
+    readonly LunaPreferences lunaPreferences;
     SceneEditor editor;
     string lastVideo, notice;
 
-    public SceneControls(Window owner, FrameworkElement ui, Func<SceneLook> look, AudioClips audioClips, ShortcutCatalog catalog) {
+    public SceneControls(Window owner, FrameworkElement ui, Func<SceneLook> look, AudioClips audioClips, ShortcutCatalog catalog,LunaPreferences lunaPreferences=null) {
+        this.lunaPreferences=lunaPreferences??new LunaPreferences();
         this.owner = owner; this.ui = ui; this.look = look;
         this.audioClips = audioClips;
         status = (TextBlock)ui.FindName("SceneStatus"); keys = (TextBlock)ui.FindName("SceneKeys");
@@ -85,7 +87,7 @@ sealed class SceneControls : IDisposable {
         if (recording != null) Stop();
         if(prepared!=null)prepared.Dispose();
         target = game; Unregister(); notice = null;
-        prepared=new PreparedScene(game);
+        prepared=new PreparedScene(game,lunaPreferences);
         Refresh();
     }
 
@@ -126,7 +128,8 @@ sealed class SceneControls : IDisposable {
         string state = recording == null ? "" : recording.Stopping ? "Finalizando MP4… " :
             "● Grabando · " + recording.Width+" × "+recording.Height+" · "+recording.RecordedElapsed.ToString(@"mm\:ss") + "  ";
         if (capturing) state += "Capturando PNG… ";
-        string message = state + (notice ?? (valid ? prepared!=null&&prepared.Error!=null?prepared.Error:
+        if(recording!=null&&prepared!=null&&prepared.LunaNotice!=null)state+=prepared.LunaNotice+" ";
+        string message = state + (notice ?? (valid ? prepared!=null&&prepared.Error!=null?prepared.Error:prepared!=null&&prepared.LunaNotice!=null?prepared.LunaNotice:
             prepared!=null&&prepared.Ready?"Captura lista · Se prioriza calidad, sin límite de peso.":"Preparando captura…" : "Selecciona la ventana del juego."));
         if (status.Text != message) status.Text = message;
         ((TextBlock)ui.FindName("ScreenshotStatus")).Text=message;
@@ -203,6 +206,7 @@ sealed class SceneControls : IDisposable {
                 catch{if(path!=null&&File.Exists(path))File.Delete(path);throw;}
             });
             notice = "Captura guardada en " + path;
+            if(frame.LunaIssue!=null)notice=frame.LunaIssue+"\n"+notice;
             ActionSounds.Success();
         } catch (Exception ex) { notice = "No se pudo guardar la captura: " + ex.GetBaseException().Message;ActionSounds.Error(); }
         finally { capturing = false; Refresh(); }

@@ -26,12 +26,12 @@ static class UiWorkflowProbe {
             window=new ControlWindow{ShowActivated=false,ShowInTaskbar=false};window.Show();Pump();
             var ui=(FrameworkElement)window.Content;
             var tabs=(TabControl)ui.FindName("Sections");
-            if(tabs.Items.Count!=7)throw new Exception("Faltan paneles laterales.");
+            if(tabs.Items.Count!=8)throw new Exception("Faltan paneles laterales.");
             var list=(ComboBox)ui.FindName("Windows");list.Items.Clear();list.Items.Add(new Choice{Title="Novela visual — ejemplo"});list.SelectedIndex=0;
             string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);
             for(int compact=0;compact<2;compact++){
                 window.Width=compact==0?1080:880;window.Height=compact==0?860:620;
-                for(int i=0;i<7;i++){
+                for(int i=0;i<tabs.Items.Count;i++){
                     tabs.SelectedIndex=i;((TabItem)tabs.Items[i]).BringIntoView();Pump();ui.UpdateLayout();
                     var tab=(TabItem)tabs.Items[i];var toggle=(Button)ui.FindName("Toggle");
                     var navRect=new Rect(tab.TranslatePoint(new Point(),ui),new Size(tab.ActualWidth,tab.ActualHeight));
@@ -49,7 +49,12 @@ static class UiWorkflowProbe {
             Press(photo,window,Key.F6);
             if(photo.Text!=before||!((TextBlock)ui.FindName("ShortcutStatus")).Text.Contains("ya se usa"))throw new Exception("No se rechazó el atajo duplicado.");
             typeof(ControlWindow).GetMethod("SaveSettings",Private).Invoke(window,null);
+            if(((CheckBox)ui.FindName("IncludeLuna")).IsChecked==true||((CheckBox)ui.FindName("AdaptLuna")).IsChecked==true)throw new Exception("Luna debe empezar desactivada.");
+            ((CheckBox)ui.FindName("IncludeLuna")).IsChecked=true;((CheckBox)ui.FindName("AdaptLuna")).IsChecked=true;
+            ((Slider)ui.FindName("Brightness")).Value=-.3;
             window.Close();window=new ControlWindow{ShowActivated=false,ShowInTaskbar=false};window.Show();Pump();ui=(FrameworkElement)window.Content;
+            if(((CheckBox)ui.FindName("IncludeLuna")).IsChecked!=true||((CheckBox)ui.FindName("AdaptLuna")).IsChecked!=true)throw new Exception("Las opciones de Luna no se conservaron.");
+            ((CheckBox)ui.FindName("IncludeLuna")).IsChecked=false;((CheckBox)ui.FindName("AdaptLuna")).IsChecked=false;
             if(!((TextBox)ui.FindName("VideoStartKey")).Text.Contains("F6"))throw new Exception("No se conservó el atajo al reabrir.");
             ((Button)ui.FindName("ResetKeys")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if(((TextBox)ui.FindName("VideoStartKey")).Text!="{")throw new Exception("No se restauraron las teclas originales.");
@@ -69,7 +74,7 @@ static class UiWorkflowProbe {
             clock.Restart();while((bool)typeof(SceneControls).GetField("capturing",Private).GetValue(scenes)&&clock.ElapsedMilliseconds<5000){Pump();System.Threading.Thread.Sleep(10);}
             string shot=Path.Combine(shotFolder,game+"_01.png");
             if(!File.Exists(shot)||new FileInfo(shot).Length<100)throw new Exception("No se guardó la captura integrada por juego: "+((TextBlock)ui.FindName("SceneStatus")).Text);
-            Console.WriteLine("PASS: 6 paneles a 1080 y 880 px, menú sin superposición, atajos y persistencia; captura PNG real por juego, título limpio y nombre corregible.");
+            Console.WriteLine("PASS: 8 paneles a 1080 y 880 px, menú sin superposición, atajos, opciones independientes de Luna y persistencia; captura PNG real por juego.");
             return 0;
         }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
         finally{if(source!=null)source.Close();if(window!=null){typeof(ControlWindow).GetField("rememberedExe",Private).SetValue(window,"");typeof(ControlWindow).GetField("rememberedTitle",Private).SetValue(window,"");window.Close();}if(shotFolder!=null&&Directory.Exists(shotFolder)){foreach(string file in Directory.GetFiles(shotFolder))File.Delete(file);Directory.Delete(shotFolder);}}

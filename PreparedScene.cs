@@ -11,6 +11,7 @@ using SD=System.Drawing;
 sealed class SceneFrame {
     public byte[] Pixels;
     public int Width,Height;
+    public string LunaIssue;
 }
 
 sealed class PreparedScene : IDisposable {
@@ -20,6 +21,11 @@ sealed class PreparedScene : IDisposable {
         public readonly TaskCompletionSource<SceneFrame> Result=new TaskCompletionSource<SceneFrame>();
     }
     readonly Choice target;
+    readonly LunaPreferences lunaPreferences;
+    readonly LunaWindows luna=new LunaWindows();
+    readonly Stopwatch lunaRefresh=Stopwatch.StartNew();
+    bool lunaInitialized;
+    public volatile string LunaNotice;
     readonly ConcurrentQueue<PhotoRequest> photos=new ConcurrentQueue<PhotoRequest>();
     readonly AutoResetEvent wake=new AutoResetEvent(false);
     readonly object gate=new object();
@@ -28,8 +34,9 @@ sealed class PreparedScene : IDisposable {
     public volatile string Error;
     FastSceneRecording recording;
 
-    public PreparedScene(Choice target) {
+    public PreparedScene(Choice target,LunaPreferences lunaPreferences=null) {
         this.target=target;
+        this.lunaPreferences=lunaPreferences??new LunaPreferences();
         var thread=new Thread(Run){IsBackground=true,Name="Captura preparada"};
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
     }
@@ -50,14 +57,25 @@ sealed class PreparedScene : IDisposable {
             wake.Set();return recording;
         }
     }
-    SceneFrame Frame(WindowCapture capture,SceneLook look,int width,int height,byte[] buffer=null) {
+    void ConfigureLuna(WindowCapture capture,LunaOptions options,SD.Rectangle area){
+        if(options.Include){
+            if(!lunaInitialized||lunaRefresh.ElapsedMilliseconds>=100){luna.Refresh();lunaInitialized=true;lunaRefresh.Restart();}
+            capture.SetLuna(luna.Overlapping(area),options.Adapt?options.Gain:1);
+        }else capture.SetLuna(new IntPtr[0],1);
+    }
+    SceneFrame Frame(WindowCapture capture,SceneLook look,int width,int height,byte[] buffer=null,bool strict=false) {
         uint pid;Native.GetWindowThreadProcessId(target.H,out pid);
         if(pid!=target.Pid||!Native.IsWindow(target.H)||Native.IsIconic(target.H))
             throw new IOException("La ventana de captura no está disponible.");
         var area=BorderlessWindow.ClientBounds(target.H);
+        ConfigureLuna(capture,look.Luna,area);
         if(width==0){width=area.Width;height=area.Height;}
         var data=buffer??new byte[checked(width*height*4)];
-        return capture.Snapshot(area,data,width,height,look.NativeFilter)?new SceneFrame{Pixels=data,Width=width,Height=height}:null;
+        bool ready=capture.Snapshot(area,data,width,height,look.NativeFilter,strict);
+        var state=capture.LunaState;
+        string issue=look.Luna.Include?(state.Issue??(state.Visible==0?"Luna no estaba sobre el juego: este archivo contiene solo la novela.":null)):null;
+        LunaNotice=issue;
+        return ready?new SceneFrame{Pixels=data,Width=width,Height=height,LunaIssue=issue}:null;
     }
     void Run() {
         Exception failure=null; PhotoRequest pending=null;
@@ -73,13 +91,14 @@ sealed class PreparedScene : IDisposable {
                     if(!Ready&&startup.ElapsedMilliseconds>5000)throw new IOException("La ventana no entregó el primer fotograma.");
                     if(!Ready)wake.WaitOne(10);
                 }
+                bool gameReady=Ready;
                 while(!closing) {
                     PhotoRequest request;
                     if(pending==null&&photos.TryDequeue(out request))pending=request;
                     if(pending!=null){
                         try{
                             if(pending.Capture==null)pending.Capture=new WindowCapture(target.H);
-                            var frame=Frame(pending.Capture,pending.Look,0,0);
+                            var frame=Frame(pending.Capture,pending.Look,0,0,null,true);
                             if(frame!=null){pending.Result.SetResult(frame);pending.Capture.Dispose();pending=null;}
                             else if(pending.Clock.ElapsedMilliseconds>2000)throw new IOException("No llegó una imagen nueva. No se guardó una captura anterior.");
                         }catch(Exception ex){pending.Result.TrySetException(ex);if(pending.Capture!=null)pending.Capture.Dispose();pending=null;}
@@ -97,17 +116,20 @@ sealed class PreparedScene : IDisposable {
                                 active.Stop();
                             }else{
                                 var frame=Frame(capture,active.Look,active.Width,active.Height,active.TakeBuffer());
-                                if(frame!=null)active.Add(frame.Pixels);
+                                if(frame!=null){if(frame.LunaIssue!=null)active.CompletionNotice=frame.LunaIssue;active.Add(frame.Pixels);}
                             }
                         }
                     }
                     if(active==null&&!Native.IsIconic(target.H)){
                         var area=BorderlessWindow.ClientBounds(target.H);
-                        if(area.Width<2||area.Height<2)Ready=false;
-                        else if(!Ready||area.Width!=warmWidth||area.Height!=warmHeight){
-                            Ready=Frame(capture,neutral,area.Width,area.Height)!=null;
-                            if(Ready){warmWidth=area.Width;warmHeight=area.Height;}
+                        if(area.Width<2||area.Height<2)gameReady=false;
+                        else if(!gameReady||area.Width!=warmWidth||area.Height!=warmHeight){
+                            gameReady=Frame(capture,neutral,area.Width,area.Height)!=null;
+                            if(gameReady){warmWidth=area.Width;warmHeight=area.Height;}
                         }else capture.Pump(area);
+                        ConfigureLuna(capture,lunaPreferences.Current,area);capture.WarmLuna(area);
+                        var state=capture.LunaState;LunaNotice=lunaPreferences.Current.Include?state.Issue:null;
+                        Ready=gameReady&&(!lunaPreferences.Current.Include||state.Complete);
                     }
                     wake.WaitOne(active==null&&pending==null?16:1);
                 }

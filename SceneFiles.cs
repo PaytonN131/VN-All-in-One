@@ -12,12 +12,14 @@ using System.Threading.Tasks;
 // Snapshot the six effect controls. The hook uses the same order, kernel and
 // coefficients as Sharpen, before scaling or encoding the final image.
 sealed class SceneLook {
+    public readonly LunaOptions Luna;
     readonly double sharp, brightness, contrast, saturation, warmth, gamma;
     public WindowCapture.Filter NativeFilter {
         get { return new WindowCapture.Filter{Sharp=(float)sharp,Brightness=(float)brightness,Contrast=(float)contrast,
             Saturation=(float)saturation,Warmth=(float)warmth,Gamma=(float)gamma}; }
     }
-    public SceneLook(double sharp, double brightness, double contrast, double saturation, double warmth, double gamma) {
+    public SceneLook(double sharp, double brightness, double contrast, double saturation, double warmth, double gamma,LunaOptions luna=null) {
+        Luna=luna??LunaOptions.Off;
         this.sharp = sharp; this.brightness = brightness; this.contrast = contrast;
         this.saturation = saturation; this.warmth = warmth; this.gamma = gamma;
     }

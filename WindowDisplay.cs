@@ -17,6 +17,10 @@ sealed class WindowCapture : IDisposable {
     [DllImport("WindowCapture.dll")] static extern void NVClose(IntPtr capture);
     [DllImport("WindowCapture.dll")] static extern int NVSnapshot(IntPtr capture,Native.RECT area,[Out] byte[] pixels,uint width,uint height,ref Filter filter);
     [DllImport("WindowCapture.dll")] static extern int NVPump(IntPtr capture,Native.RECT area);
+    [DllImport("WindowCapture.dll")] static extern int NVSetLuna(IntPtr capture,IntPtr[] windows,int count,float gain);
+    [DllImport("WindowCapture.dll")] static extern int NVWarmLuna(IntPtr capture,Native.RECT area);
+    [DllImport("WindowCapture.dll")] static extern void NVLunaState(IntPtr capture,out int visible,out int ready,out int error);
+    [DllImport("WindowCapture.dll")] static extern int NVSnapshotLuna(IntPtr capture,Native.RECT area,[Out] byte[] pixels,uint width,uint height,ref Filter filter,int strict);
     IntPtr session;
 
     public WindowCapture(IntPtr window) { Marshal.ThrowExceptionForHR(NVCreate(window, out session)); }
@@ -40,12 +44,16 @@ sealed class WindowCapture : IDisposable {
         Marshal.ThrowExceptionForHR(hr);
         return hr == 0;
     }
-    public bool Snapshot(SD.Rectangle area,byte[] pixels,int width,int height,Filter settings){
+    public bool Snapshot(SD.Rectangle area,byte[] pixels,int width,int height,Filter settings,bool strict=false){
         var rect=new Native.RECT{L=area.Left,T=area.Top,R=area.Right,B=area.Bottom};
-        int hr=NVSnapshot(session,rect,pixels,(uint)width,(uint)height,ref settings);
+        int hr=NVSnapshotLuna(session,rect,pixels,(uint)width,(uint)height,ref settings,strict?1:0);
+        if(hr<0&&LunaState.Error<0)throw new InvalidOperationException(LunaState.Issue);
         Marshal.ThrowExceptionForHR(hr);return hr==0;
     }
     public void Pump(SD.Rectangle area){Marshal.ThrowExceptionForHR(NVPump(session,new Native.RECT{L=area.Left,T=area.Top,R=area.Right,B=area.Bottom}));}
+    public void SetLuna(IntPtr[] windows,float gain){Marshal.ThrowExceptionForHR(NVSetLuna(session,windows,windows.Length,gain));}
+    public void WarmLuna(SD.Rectangle area){Marshal.ThrowExceptionForHR(NVWarmLuna(session,new Native.RECT{L=area.Left,T=area.Top,R=area.Right,B=area.Bottom}));}
+    public LunaState LunaState {get{int visible,ready,error;NVLunaState(session,out visible,out ready,out error);return new LunaState(visible,ready,error);}}
 
     public void Dispose() {
         if (session == IntPtr.Zero) return;

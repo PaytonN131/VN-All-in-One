@@ -101,6 +101,11 @@ class LunaWindows {
     readonly Stopwatch refresh=Stopwatch.StartNew();
     bool initialized;
     public readonly List<SD.Rectangle> Rectangles=new List<SD.Rectangle>();
+    readonly List<IntPtr> handles=new List<IntPtr>();
+    public IntPtr[] Overlapping(SD.Rectangle area){
+        var result=new List<IntPtr>();for(int i=handles.Count-1;i>=0;i--)if(Rectangles[i].IntersectsWith(area))result.Add(handles[i]);
+        if(result.Count>8)result.RemoveRange(0,result.Count-8);return result.ToArray();
+    }
     public bool Owns(IntPtr h){uint pid;Native.GetWindowThreadProcessId(h,out pid);return processes.Contains(pid);}
     public void Refresh(){
         if(!initialized||refresh.ElapsedMilliseconds>=1000){
@@ -109,11 +114,11 @@ class LunaWindows {
                 foreach(var process in Process.GetProcessesByName(name))using(process)processes.Add((uint)process.Id);
             initialized=true;refresh.Restart();
         }
-        Rectangles.Clear();if(processes.Count==0)return;
+        Rectangles.Clear();handles.Clear();if(processes.Count==0)return;
         Native.EnumWindows(delegate(IntPtr h,IntPtr unused){
             Native.RECT r;
             if(Owns(h)&&Native.IsWindowVisible(h)&&!Native.IsIconic(h)&&Native.GetWindowRect(h,out r)&&r.R>r.L&&r.B>r.T){
-                var rect=SD.Rectangle.FromLTRB(r.L,r.T,r.R,r.B);rect.Inflate(2,2);Rectangles.Add(rect);
+                var rect=SD.Rectangle.FromLTRB(r.L,r.T,r.R,r.B);rect.Inflate(2,2);Rectangles.Add(rect);handles.Add(h);
             }
             return true;
         },IntPtr.Zero);
@@ -174,6 +179,9 @@ class Overlay : WF.Form {
 class Choice {public IntPtr H; public uint Pid; public string Title; public string GameName; public override string ToString(){return Title;}}
 
 class ControlWindow : Window {
+    readonly LunaPreferences lunaPreferences=new LunaPreferences();
+    CheckBox includeLuna,adaptLuna;
+    TextBlock lunaStatus;
     ComboBox windows,fps,preset,captureQuality;
     double[] personalStyle;
     readonly ShortcutCatalog shortcuts; readonly ShortcutBinding filterKey,closeKey;
@@ -244,7 +252,10 @@ class ControlWindow : Window {
         confirmSounds.Checked+=delegate{ActionSounds.Enabled=true;};confirmSounds.Unchecked+=delegate{ActionSounds.Enabled=false;};
         ActionSounds.Enabled=confirmSounds.IsChecked==true;ActionSounds.Initialize();
         audioClips=new AudioClips(this,ui,shortcuts);
-        sceneControls=new SceneControls(this,ui,()=>new SceneLook(amount.Value,brightness.Value,contrast.Value,saturation.Value,warmth.Value,gamma.Value),audioClips,shortcuts);
+        includeLuna=(CheckBox)ui.FindName("IncludeLuna");adaptLuna=(CheckBox)ui.FindName("AdaptLuna");lunaStatus=(TextBlock)ui.FindName("LunaStatus");
+        includeLuna.Checked+=delegate{UpdateLunaOptions();};includeLuna.Unchecked+=delegate{UpdateLunaOptions();};
+        adaptLuna.Checked+=delegate{UpdateLunaOptions();};adaptLuna.Unchecked+=delegate{UpdateLunaOptions();};
+        sceneControls=new SceneControls(this,ui,()=>new SceneLook(amount.Value,brightness.Value,contrast.Value,saturation.Value,warmth.Value,gamma.Value,lunaPreferences.Current),audioClips,shortcuts,lunaPreferences);
         LoadSettings();UpdateFilters();
         restoreTargetTimer.Interval=TimeSpan.FromSeconds(1);
         restoreTargetTimer.Tick+=delegate{RestoreTarget();};
@@ -282,6 +293,7 @@ class ControlWindow : Window {
         };
     }
     void UpdateFilters(){
+        UpdateLunaOptions();
         ((System.Windows.Documents.Run)ui.FindName("SharpValue")).Text=amount.Value.ToString("F2");
         ((System.Windows.Documents.Run)ui.FindName("BrightnessValue")).Text=brightness.Value.ToString("+0%;-0%;0%");
         ((System.Windows.Documents.Run)ui.FindName("ContrastValue")).Text=contrast.Value.ToString("F2");
@@ -289,6 +301,11 @@ class ControlWindow : Window {
         ((System.Windows.Documents.Run)ui.FindName("WarmthValue")).Text=warmth.Value.ToString("+0%;-0%;0%");
         ((System.Windows.Documents.Run)ui.FindName("GammaValue")).Text=gamma.Value.ToString("F2");
         if(shader!=null){shader.Amount=amount.Value;shader.Brightness=brightness.Value;shader.Contrast=contrast.Value;shader.Saturation=saturation.Value;shader.Warmth=warmth.Value;shader.Gamma=gamma.Value;}
+    }
+    void UpdateLunaOptions(){
+        if(includeLuna==null||adaptLuna==null)return;
+        lunaPreferences.Current=new LunaOptions(includeLuna.IsChecked==true,adaptLuna.IsChecked==true,LunaOptions.BrightnessGain(brightness.Value,contrast.Value,gamma.Value));
+        lunaStatus.Text="Luna se detecta automáticamente al volver a la novela. Los cambios de captura se aplican al próximo PNG o clip.";
     }
     void ApplyPreset(int index){if(index<0||index>=ImageStyles.Values.Length||ImageStyles.Values[index]==null)return;ApplyImageValues(ImageStyles.Values[index],index);}
     void ApplyImageValues(double[] values,int index){applyingPreset=true;try{
@@ -300,6 +317,7 @@ class ControlWindow : Window {
         int n;if(int.TryParse(node.GetAttribute("fps"),out n)&&fps.Items.Contains(n))fps.SelectedItem=n;if(!node.HasAttribute("atajoFiltro")){string oldKey=node.GetAttribute("tecla");int oldNumber;if(oldKey.StartsWith("F")&&int.TryParse(oldKey.Substring(1),out oldNumber)&&oldNumber>=1&&oldNumber<=12)filterKey.Legacy((uint)(0x6F+oldNumber),3,"Ctrl + Alt + "+oldKey);}filterKey.Load(node,"atajoFiltro");closeKey.Load(node,"atajoCerrar");string style=node.GetAttribute("estilo");if(preset.Items.Contains(style))preset.SelectedItem=style;else preset.SelectedIndex=6;
         personalStyle=ImageStyles.ReadPersonal(node);
         ((CheckBox)ui.FindName("ConfirmSounds")).IsChecked=node.GetAttribute("sonidosConfirmacion")!="false";
+        includeLuna.IsChecked=node.GetAttribute("incluirLuna")=="true";adaptLuna.IsChecked=node.GetAttribute("adaptarLuna")=="true";
         audioClips.Load(node);
         sceneControls.Load(node);
         int quality;if(int.TryParse(node.GetAttribute("capturaCalidad"),out quality)&&quality>=0&&quality<captureQuality.Items.Count)captureQuality.SelectedIndex=quality;
@@ -310,6 +328,7 @@ class ControlWindow : Window {
         Slider[] sliders={amount,brightness,contrast,saturation,warmth,gamma};string[] names={"nitidez","brillo","contraste","saturacion","temperatura","gamma"};for(int i=0;i<6;i++)writer.WriteAttributeString(names[i],sliders[i].Value.ToString(System.Globalization.CultureInfo.InvariantCulture));writer.WriteAttributeString("fps",fps.SelectedItem.ToString());filterKey.Save(writer,"atajoFiltro");closeKey.Save(writer,"atajoCerrar");writer.WriteAttributeString("estilo",preset.SelectedItem.ToString());writer.WriteAttributeString("capturaCalidad",captureQuality.SelectedIndex.ToString());
         ImageStyles.WritePersonal(writer,personalStyle);
         writer.WriteAttributeString("sonidosConfirmacion",ActionSounds.Enabled?"true":"false");
+        writer.WriteAttributeString("incluirLuna",includeLuna.IsChecked==true?"true":"false");writer.WriteAttributeString("adaptarLuna",adaptLuna.IsChecked==true?"true":"false");
         writer.WriteAttributeString("ultimaAplicacion",rememberedExe);
         writer.WriteAttributeString("ultimaVentana",rememberedTitle);writer.WriteAttributeString("nombreJuego",rememberedGame);
         audioClips.Save(writer);sceneControls.Save(writer);writer.WriteEndElement();}
@@ -445,6 +464,8 @@ class ControlWindow : Window {
                 Sharp=(float)amount.Value, Brightness=(float)brightness.Value, Contrast=(float)contrast.Value,
                 Saturation=(float)saturation.Value, Warmth=(float)warmth.Value, Gamma=(float)gamma.Value
             };
+            var opts=lunaPreferences.Current;
+            gpuCapture.SetLuna(opts.Adapt?luna.Overlapping(bounds):new IntPtr[0],opts.Adapt?opts.Gain:1);
             fresh=gpuCapture.Present(overlay.VideoHwnd,bounds,w,h,filter);
         }
         if(fresh){
@@ -455,8 +476,13 @@ class ControlWindow : Window {
                 throw new Exception("La ventana no entregó imagen por GPU. Prueba Escritorio · Compatibilidad.");
             status.Text="Esperando el primer fotograma…";return;
         }
-        overlay.ProtectLuna(bounds,luna.Rectangles);
+        var options=lunaPreferences.Current;
+        var ls=desktop?null:gpuCapture.LunaState;
+        bool composed=options.Adapt&&!desktop&&ls.Complete&&ls.Ready>0;
+        overlay.ProtectLuna(bounds,composed?new SD.Rectangle[0]:(IEnumerable<SD.Rectangle>)luna.Rectangles);
         overlay.Place(bounds.X,bounds.Y,bounds.Width,bounds.Height);
+        if(composed)Native.SetWindowPos(overlay.Hwnd,new IntPtr(-1),0,0,0,0,0x10|0x1|0x2);
+        lunaStatus.Text=options.Adapt&&desktop?"La adaptación de brillo necesita un modo GPU en Imagen. Tus capturas y clips sí pueden incluir Luna.":ls!=null&&ls.Issue!=null?ls.Issue+" Se mantiene visible la caja original.":luna.Rectangles.Count==0?"Luna no está visible. Abre su caja de traducción sobre la novela.":composed?"Luna visible · brillo adaptado · el texto mantiene sus bordes.":"Luna visible · brillo original. Solo se guarda su parte dentro de la novela si activas la opción.";
         UpdateState("ACTIVO",true);
         const string active="Filtro aplicado a la ventana seleccionada.";
         if(status.Text!=active)status.Text=active;

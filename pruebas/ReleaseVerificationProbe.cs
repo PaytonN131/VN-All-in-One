@@ -15,14 +15,14 @@ static class ReleaseVerificationProbe {
             using(var x=typeof(AppInfo).Assembly.GetManifestResourceStream("Interfaz.xaml"))
                 ui=(FrameworkElement)System.Windows.Markup.XamlReader.Load(x);
             var tabs=(TabControl)ui.FindName("Sections");
-            if(tabs.Items.Count!=7)throw new Exception("Falta el panel Acerca de.");
+            if(tabs.Items.Count!=8)throw new Exception("Falta el panel Acerca de.");
             ((TextBlock)ui.FindName("AboutProduct")).Text=AppInfo.ProductName+" · "+AppInfo.DisplayName;
             ((TextBlock)ui.FindName("AboutVersion")).Text="Versión "+AppInfo.DisplayVersion;
             ((TextBlock)ui.FindName("AboutPublisher")).Text="Creado por "+AppInfo.Publisher;
             ((TextBlock)ui.FindName("AboutDescription")).Text=AppInfo.Description;
             ((TextBox)ui.FindName("AboutRepository")).Text=AppInfo.Repository;
             foreach(int width in new[]{880,1080}) {
-                tabs.SelectedIndex=6;ui.Width=width;ui.Height=width==880?620:860;
+                tabs.SelectedIndex=7;ui.Width=width;ui.Height=width==880?620:860;
                 ui.Measure(new Size(ui.Width,ui.Height));ui.Arrange(new Rect(0,0,ui.Width,ui.Height));ui.UpdateLayout();
                 var bmp=new RenderTargetBitmap(width,(int)ui.Height,96,96,PixelFormats.Pbgra32);bmp.Render(ui);
                 var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));

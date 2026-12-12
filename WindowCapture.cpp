@@ -12,6 +12,7 @@
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 using namespace winrt;
 using namespace winrt::Windows::Graphics;
@@ -61,18 +62,32 @@ struct WindowFrames {
     com_ptr<ID3D11Texture2D> photo, photoRead;
     com_ptr<ID3D11RenderTargetView> photoTarget;
     UINT photoWidth{}, photoHeight{};
+    com_ptr<ID3D11Texture2D> alphaRead;
+    UINT alphaWidth{},alphaHeight{};
+    com_ptr<ID3D11PixelShader> lunaShader;
+    com_ptr<ID3D11BlendState> lunaBlend;
+    com_ptr<ID3D11ShaderResourceView> photoView;
+    std::vector<std::unique_ptr<WindowFrames>> layers;
+    std::vector<HWND> layerWindows;
+    ULONGLONG retryLuna{};
+    float lunaGain{1};
+    int lunaVisible{},lunaReady{};
+    HRESULT lunaError{S_OK};
 #ifdef NITIDEZ_CAPTURE_TESTS
     bool failPresentation{};
     bool simulateBusy{true};
 #endif
 
-    explicit WindowFrames(HWND hwnd) : window(hwnd) {
+    explicit WindowFrames(HWND hwnd, WindowFrames* parent=nullptr) : window(hwnd) {
+        if(parent){device=parent->device;context=parent->context;interop=parent->interop;}
+        else {
         check_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
             D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, device.put(), nullptr, context.put()));
         auto dxgi = device.as<IDXGIDevice>();
         com_ptr<IInspectable> inspectable;
         check_hresult(CreateDirect3D11DeviceFromDXGIDevice(dxgi.get(), inspectable.put()));
         interop = inspectable.as<IDirect3DDevice>();
+        }
         auto factory = get_activation_factory<GraphicsCaptureItem, IGraphicsCaptureItemInterop>();
         check_hresult(factory->CreateForWindow(window, guid_of<GraphicsCaptureItem>(), put_abi(item)));
         StartSession();
@@ -266,6 +281,10 @@ float4 color(Vertex v) : SV_Target {
     rgb=lerp(lum.xxx,rgb,saturation)+warmth*float3(1,0.15,-1);
     return float4(pow(max(saturate(rgb),0.00001),1.0/gammaValue),1);
 }
+float4 lunaColor(Vertex v) : SV_Target {
+    float4 c=image.Sample(sampleImage,v.uv);
+    return float4(c.rgb*brightness,c.a);
+}
 )";
             com_ptr<ID3DBlob> vs, ps;
             check_hresult(D3DCompile(code, sizeof(code)-1, nullptr, nullptr, nullptr,
@@ -274,15 +293,24 @@ float4 color(Vertex v) : SV_Target {
                 "color", "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, ps.put(), nullptr));
             check_hresult(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, vertex.put()));
             check_hresult(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, filter.put()));
+            ps=nullptr;
+            check_hresult(D3DCompile(code,sizeof(code)-1,nullptr,nullptr,nullptr,"lunaColor","ps_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,ps.put(),nullptr));
+            check_hresult(device->CreatePixelShader(ps->GetBufferPointer(),ps->GetBufferSize(),nullptr,lunaShader.put()));
+            D3D11_BLEND_DESC blend{};
+            auto& b=blend.RenderTarget[0];b.BlendEnable=TRUE;b.SrcBlend=D3D11_BLEND_ONE;b.DestBlend=D3D11_BLEND_INV_SRC_ALPHA;
+            b.BlendOp=D3D11_BLEND_OP_ADD;b.SrcBlendAlpha=D3D11_BLEND_ONE;b.DestBlendAlpha=D3D11_BLEND_INV_SRC_ALPHA;
+            b.BlendOpAlpha=D3D11_BLEND_OP_ADD;b.RenderTargetWriteMask=D3D11_COLOR_WRITE_ENABLE_ALL;
+            check_hresult(device->CreateBlendState(&blend,lunaBlend.put()));
             D3D11_BUFFER_DESC desc{};
             desc.ByteWidth = sizeof(FilterSettings); desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
             check_hresult(device->CreateBuffer(&desc, nullptr, constants.put()));
         }
     }
 
-    void Draw(ID3D11RenderTargetView* target, UINT width, UINT height, FilterSettings settings) {
+    void Draw(ID3D11RenderTargetView* target, UINT width, UINT height, FilterSettings settings,ID3D11ShaderResourceView* source=nullptr) {
         settings.stepX=1.0f/width; settings.stepY=1.0f/height;
-        auto srv=inputView.get(); auto sample=sampler.get(); auto cb=constants.get();
+        auto srv=source?source:inputView.get(); auto sample=sampler.get(); auto cb=constants.get();
+        context->OMSetBlendState(nullptr,nullptr,0xffffffff);
         D3D11_VIEWPORT vp{0,0,float(width),float(height),0,1};
         context->RSSetViewports(1,&vp);
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -298,28 +326,103 @@ float4 color(Vertex v) : SV_Target {
         srv=nullptr;context->PSSetShaderResources(0,1,&srv);
     }
 
-    bool Snapshot(RECT area, BYTE* pixels, UINT width, UINT height, FilterSettings settings) {
-        CaptureFrame(area);
-        if(!cachedFrame||inWidth!=UINT(area.right-area.left)||inHeight!=UINT(area.bottom-area.top))return false;
-        SetupShaders();
+    void SetLayers(HWND* windows,int count,float gain){
+        if(count<0||count>8||!(gain>=0.1f&&gain<=1))throw hresult_error(E_INVALIDARG);
+        std::vector<HWND> next;if(count)next.assign(windows,windows+count);
+        if(gain!=lunaGain){lunaGain=gain;contentPending=true;}
+        if(next==layerWindows&&(!FAILED(lunaError)||GetTickCount64()<retryLuna))return;
+        layers.clear();layerWindows=next;lunaError=S_OK;lunaVisible=lunaReady=0;contentPending=true;
+        for(auto hwnd:next)try{
+            DWORD affinity{};
+            if(GetWindowDisplayAffinity(hwnd,&affinity)&&affinity!=0)throw hresult_error(E_ACCESSDENIED);
+            layers.push_back(std::make_unique<WindowFrames>(hwnd,this));
+        }catch(...){lunaError=to_hresult();retryLuna=GetTickCount64()+2000;}
+    }
+
+    RECT LayerBounds(HWND hwnd){
+        RECT rect{};if(FAILED(DwmGetWindowAttribute(hwnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rect,sizeof(rect))))GetWindowRect(hwnd,&rect);
+        return rect;
+    }
+    void WarmLayers(RECT area){
+        lunaVisible=lunaReady=0;
+        for(auto& layer:layers){
+            RECT overlap{},rect=LayerBounds(layer->window);
+            if(!IsWindow(layer->window)||!IsWindowVisible(layer->window)||IsIconic(layer->window)||!IntersectRect(&overlap,&rect,&area)){
+                if(layer->pending){contentPending=true;layer->pending=false;}continue;
+            }
+            ++lunaVisible;
+            try{
+                DWORD affinity{};
+                if(GetWindowDisplayAffinity(layer->window,&affinity)&&affinity!=0){layer->pending=false;throw hresult_error(E_ACCESSDENIED);}
+                if(layer->CaptureFrame(rect))contentPending=true;
+                if(layer->cachedFrame){++lunaReady;layer->pending=true;}
+            }catch(...){lunaError=to_hresult();retryLuna=GetTickCount64()+2000;}
+            if(std::memcmp(&rect,&layer->lastArea,sizeof(rect))!=0){layer->lastArea=rect;contentPending=true;}
+        }
+    }
+    RECT lastArea{};
+    void DrawLayers(ID3D11RenderTargetView* target,RECT area,UINT width,UINT height){
+        if(layers.empty())return;
+        FilterSettings settings{};settings.brightness=lunaGain;
+        auto cb=constants.get();auto sample=sampler.get();
+        context->UpdateSubresource(cb,0,nullptr,&settings,0,0);
+        context->PSSetConstantBuffers(0,1,&cb);context->PSSetSamplers(0,1,&sample);
+        context->VSSetShader(vertex.get(),nullptr,0);context->PSSetShader(lunaShader.get(),nullptr,0);
+        context->OMSetBlendState(lunaBlend.get(),nullptr,0xffffffff);context->OMSetRenderTargets(1,&target,nullptr);
+        float sx=float(width)/(area.right-area.left),sy=float(height)/(area.bottom-area.top);
+        for(auto& layer:layers){
+            if(!layer->pending||!layer->cachedFrame)continue;
+            auto rect=layer->lastArea;
+            D3D11_VIEWPORT vp{(rect.left-area.left)*sx,(rect.top-area.top)*sy,(rect.right-rect.left)*sx,(rect.bottom-rect.top)*sy,0,1};
+            context->RSSetViewports(1,&vp);auto srv=layer->inputView.get();
+            context->PSSetShaderResources(0,1,&srv);context->Draw(3,0);
+        }
+        ID3D11ShaderResourceView* none=nullptr;context->PSSetShaderResources(0,1,&none);
+        context->OMSetRenderTargets(0,nullptr,nullptr);context->OMSetBlendState(nullptr,nullptr,0xffffffff);
+    }
+    void EnsurePhoto(UINT width,UINT height){
         if(!photo || photoWidth!=width || photoHeight!=height){
-            photoTarget=nullptr;photo=nullptr;photoRead=nullptr;
+            photoTarget=nullptr;photoView=nullptr;photo=nullptr;photoRead=nullptr;
             D3D11_TEXTURE2D_DESC desc{};
             desc.Width=width;desc.Height=height;desc.MipLevels=desc.ArraySize=1;
-            desc.Format=DXGI_FORMAT_B8G8R8A8_UNORM;desc.SampleDesc.Count=1;desc.BindFlags=D3D11_BIND_RENDER_TARGET;
+            desc.Format=DXGI_FORMAT_B8G8R8A8_UNORM;desc.SampleDesc.Count=1;desc.BindFlags=D3D11_BIND_RENDER_TARGET|D3D11_BIND_SHADER_RESOURCE;
             check_hresult(device->CreateTexture2D(&desc,nullptr,photo.put()));
             check_hresult(device->CreateRenderTargetView(photo.get(),nullptr,photoTarget.put()));
-            desc.BindFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
-            check_hresult(device->CreateTexture2D(&desc,nullptr,photoRead.put()));
+            check_hresult(device->CreateShaderResourceView(photo.get(),nullptr,photoView.put()));
             photoWidth=width;photoHeight=height;
         }
+    }
+    bool Snapshot(RECT area, BYTE* pixels, UINT width, UINT height, FilterSettings settings,bool strict=false) {
+        CaptureFrame(area);WarmLayers(area);
+        if(strict&&FAILED(lunaError))throw hresult_error(lunaError);
+        if(strict&&lunaReady<lunaVisible)return false;
+        if(!cachedFrame||inWidth!=UINT(area.right-area.left)||inHeight!=UINT(area.bottom-area.top))return false;
+        SetupShaders();EnsurePhoto(width,height);
+        if(!photoRead){D3D11_TEXTURE2D_DESC desc{};photo->GetDesc(&desc);
+            desc.BindFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+            check_hresult(device->CreateTexture2D(&desc,nullptr,photoRead.put()));}
         Draw(photoTarget.get(),width,height,settings);
+        DrawLayers(photoTarget.get(),area,width,height);
         context->CopyResource(photoRead.get(),photo.get());
         D3D11_MAPPED_SUBRESOURCE map{};
         check_hresult(context->Map(photoRead.get(),0,D3D11_MAP_READ,0,&map));
         for(UINT y=0;y<height;++y)std::memcpy(pixels+size_t(y)*width*4,static_cast<BYTE const*>(map.pData)+size_t(y)*map.RowPitch,size_t(width)*4);
         context->Unmap(photoRead.get(),0);
         return true;
+    }
+
+    bool ReadLayer(RECT area,BYTE* pixels,UINT width,UINT height) {
+        CaptureFrame(area);
+        if(!cachedFrame||inWidth!=width||inHeight!=height)return false;
+        if(!alphaRead||alphaWidth!=width||alphaHeight!=height){
+            alphaRead=nullptr;D3D11_TEXTURE2D_DESC desc{};input->GetDesc(&desc);
+            desc.BindFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+            check_hresult(device->CreateTexture2D(&desc,nullptr,alphaRead.put()));alphaWidth=width;alphaHeight=height;
+        }
+        context->CopyResource(alphaRead.get(),input.get());D3D11_MAPPED_SUBRESOURCE map{};
+        check_hresult(context->Map(alphaRead.get(),0,D3D11_MAP_READ,0,&map));
+        for(UINT y=0;y<height;y++)std::memcpy(pixels+size_t(y)*width*4,static_cast<BYTE const*>(map.pData)+size_t(y)*map.RowPitch,size_t(width)*4);
+        context->Unmap(alphaRead.get(),0);return true;
     }
 
     void SetupPresentation(HWND host, UINT width, UINT height) {
@@ -363,17 +466,24 @@ float4 color(Vertex v) : SV_Target {
 
     bool Present(HWND host, RECT area, UINT width, UINT height, FilterSettings settings) {
         if (CaptureFrame(area)) contentPending = true;
+        WarmLayers(area);
+        UINT displayWidth=layers.empty()?width:UINT(area.right-area.left),displayHeight=layers.empty()?height:UINT(area.bottom-area.top);
         settings.stepX = 1.0f / width; settings.stepY = 1.0f / height;
-        bool unchanged = swapChain && host == displayWindow && width == surfaceWidth && height == surfaceHeight &&
+        bool unchanged = swapChain && host == displayWindow && displayWidth == surfaceWidth && displayHeight == surfaceHeight &&
             std::memcmp(&settings, &lastSettings, sizeof(settings)) == 0;
         if (!cachedFrame || (!contentPending && unchanged)) return false;
-        SetupPresentation(host, width, height);
+        SetupPresentation(host, displayWidth, displayHeight);
         if (!occluded && !retryPresent) {
             DWORD state = WaitForSingleObject(frameReady, 0);
             if (state == WAIT_TIMEOUT) return false; // Keep the visible frame and try next tick.
             if (state != WAIT_OBJECT_0) throw hresult_error(HRESULT_FROM_WIN32(GetLastError()));
         }
-        Draw(displayTarget.get(),width,height,settings);
+        if(displayWidth!=width||displayHeight!=height){
+            EnsurePhoto(width,height);Draw(photoTarget.get(),width,height,settings);
+            FilterSettings neutral{0,0,1,1,0,1,0,0};
+            Draw(displayTarget.get(),displayWidth,displayHeight,neutral,photoView.get());
+        }else Draw(displayTarget.get(),width,height,settings);
+        DrawLayers(displayTarget.get(),area,displayWidth,displayHeight);
         HRESULT result;
 #ifdef NITIDEZ_CAPTURE_TESTS
         if (simulateBusy) {
@@ -422,6 +532,22 @@ extern "C" __declspec(dllexport) HRESULT NVSnapshot(void* capture, RECT area, BY
 }
 extern "C" __declspec(dllexport) HRESULT NVPump(void* capture,RECT area) noexcept {
     try{return static_cast<WindowFrames*>(capture)->CaptureFrame(area)?S_OK:S_FALSE;}
+    catch(...){return to_hresult();}
+}
+extern "C" __declspec(dllexport) HRESULT NVSetLuna(void* capture,HWND* windows,int count,float gain) noexcept {
+    try{static_cast<WindowFrames*>(capture)->SetLayers(windows,count,gain);return S_OK;}catch(...){return to_hresult();}
+}
+extern "C" __declspec(dllexport) HRESULT NVWarmLuna(void* capture,RECT area) noexcept {
+    try{static_cast<WindowFrames*>(capture)->WarmLayers(area);return S_OK;}catch(...){return to_hresult();}
+}
+extern "C" __declspec(dllexport) void NVLunaState(void* capture,int* visible,int* ready,HRESULT* error) noexcept {
+    auto c=static_cast<WindowFrames*>(capture);*visible=c->lunaVisible;*ready=c->lunaReady;*error=c->lunaError;
+}
+extern "C" __declspec(dllexport) HRESULT NVSnapshotLuna(void* capture,RECT area,BYTE* pixels,UINT width,UINT height,FilterSettings const* settings,int strict) noexcept {
+    try{return static_cast<WindowFrames*>(capture)->Snapshot(area,pixels,width,height,*settings,strict!=0)?S_OK:S_FALSE;}catch(...){return to_hresult();}
+}
+extern "C" __declspec(dllexport) HRESULT NVReadLayer(void* capture,RECT area,BYTE* pixels,UINT width,UINT height) noexcept {
+    try{return static_cast<WindowFrames*>(capture)->ReadLayer(area,pixels,width,height)?S_OK:S_FALSE;}
     catch(...){return to_hresult();}
 }
 #ifdef NITIDEZ_CAPTURE_TESTS
