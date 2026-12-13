@@ -2,7 +2,7 @@
 
 **Nitidez VN 4.8.3** · Filtros, audio y clips para novelas visuales.
 
-[Versiones publicadas](https://github.com/PaytonN131/VN-All-in-One/releases)
+[Descargar Nitidez VN 4.8.3 para Windows · RAR](https://github.com/PaytonN131/VN-All-in-One/releases/download/v4.8.3/Nitidez.VN.4.8.3.rar) · [Todos los archivos de esta versión](https://github.com/PaytonN131/VN-All-in-One/releases/tag/v4.8.3)
 
 ![Nitidez VN](docs/inicio.png)
 
@@ -22,6 +22,8 @@
 - **Clips · { iniciar / } detener:** graba con el filtro y abre **Editar clip** al terminar. ▶ continúa desde el cursor. **Guardar reemplaza el clip abierto por el recorte**: queda un único MP4 con el nombre elegido.
 - **Capturas · tecla <:** guarda un PNG con el filtro aplicado.
 - **Luna:** incluye la traducción en capturas y clips si quieres. Coloca Luna dentro de la novela y permite su captura en sus ajustes.
+
+En **Luna > Brillo manual de Luna**, ajusta el texto y su recuadro de fondo sin mostrar botones encima de la novela. Para usar esta personalización en otro PC, sigue el **LEEME** de la carpeta **Luna - Brillo** incluida en la descarga; cierra Luna antes de instalarla.
 
 Cambia atajos y sonidos en **Teclas**. **Ctrl + Alt + F8** alterna el filtro; **Ctrl + Alt + F10** cierra la app.
 

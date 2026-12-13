@@ -1,5 +1,26 @@
 # Historial de versiones
 
+## 4.8.3 — Luna sin controles sobre la novela
+
+- Mueve los ajustes de brillo, contraste y color de Luna al panel de Nitidez, para que no aparezcan sobre el juego ni en capturas y clips.
+- Aplica el ajuste manual también al recuadro de fondo de Luna, conservando su color y transparencia.
+- Mantiene la opción de incluir o excluir la traducción en capturas y clips.
+- Incluye la personalización de Luna, sus instrucciones y el instalador con respaldo para usarla en otro PC.
+- Publica el paquete de Windows en RAR y ZIP, el código fuente y sus huellas SHA-256.
+
+## 4.8.2 — Ajustes manuales de lectura para Luna
+
+- Sustituye la adaptación automática de brillo durante la partida por controles manuales de brillo, contraste y color.
+- Añade los perfiles Original, Suave y Noche.
+
+## 4.8.1 — Continuidad de la captura de Luna
+
+- Conserva las sesiones de captura y los fotogramas atenuados durante cambios de diálogo.
+
+## 4.8.0 — Traducción en capturas y clips
+
+- Añade la opción de incluir Luna Translator en capturas y clips.
+
 ## 4.7.0 — Confirmaciones y edición de un único clip
 
 - Añade avisos breves de inicio, final y error para capturas, audio y clips, con opción de desactivarlos. La reproducción se procesa fuera del hilo de captura.
