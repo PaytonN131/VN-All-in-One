@@ -1,14 +1,14 @@
 # VN-All-in-One
 
-**Nitidez VN 4.8.3** · Filtros, audio y clips para novelas visuales.
+**Nitidez VN 4.8.5** · Filtros, audio y clips para novelas visuales.
 
-[Descargar Nitidez VN 4.8.3 para Windows · RAR](https://github.com/PaytonN131/VN-All-in-One/releases/download/v4.8.3/Nitidez.VN.4.8.3.rar) · [Todos los archivos de esta versión](https://github.com/PaytonN131/VN-All-in-One/releases/tag/v4.8.3)
+[Descargar Nitidez VN 4.8.5 para Windows · RAR](https://github.com/PaytonN131/VN-All-in-One/releases/download/v4.8.5/Nitidez.VN.4.8.5.rar) · [Todos los archivos de esta versión](https://github.com/PaytonN131/VN-All-in-One/releases/tag/v4.8.5)
 
 ![Nitidez VN](docs/inicio.png)
 
 ## Primera vez
 
-1. **Extrae todo el ZIP/RAR** a una carpeta y abre **NitidezVN.exe** desde allí.
+1. **Extrae el RAR**, abre **Instalar Nitidez VN 4.8.5.exe** y pulsa **Instalar**. Quedará un acceso en el escritorio; no necesitas descargar FFmpeg.
 2. Abre tu novela en **ventana o sin bordes**.
 3. En **Inicio**, selecciona su ventana y pulsa **Conectar juego**. Si no aparece, pulsa **Actualizar**.
 4. **Vuelve a la novela** para ver el filtro. El botón **+** lo activa o desactiva; en **Imagen** ajustas el resultado.
@@ -23,7 +23,15 @@
 - **Capturas · tecla <:** guarda un PNG con el filtro aplicado.
 - **Luna:** incluye la traducción en capturas y clips si quieres. Coloca Luna dentro de la novela y permite su captura en sus ajustes.
 
-En **Luna > Brillo manual de Luna**, ajusta el texto y su recuadro de fondo sin mostrar botones encima de la novela. Para usar esta personalización en otro PC, sigue el **LEEME** de la carpeta **Luna - Brillo** incluida en la descarga; cierra Luna antes de instalarla.
+### Luna Translator · opcional
+
+**Solo si usas Luna Translator. Si no lo usas, ignora esta sección y sus indicadores: el resto del programa funciona igual.**
+
+En **Luna**, pulsa **Preparar Luna**. Nitidez detecta su carpeta; si no aparece, usa **Elegir LunaTranslator.exe**. La primera vez cierra Luna y vuelve a pulsar Preparar: se crea un respaldo, se configura el brillo y se abre Luna otra vez. No necesitas ejecutar scripts.
+
+Después ajusta brillo, contraste y color desde Nitidez. El cambio afecta al texto y al fondo, sin botones sobre la novela. **Mostrar Luna en capturas y clips** permite guardar también la traducción.
+
+Las luces verdes y rojas del lateral indican el estado del juego, Luna, la preparación del brillo y la disponibilidad de FFmpeg. Cada luz tiene una explicación al pasar el mouse.
 
 Cambia atajos y sonidos en **Teclas**. **Ctrl + Alt + F8** alterna el filtro; **Ctrl + Alt + F10** cierra la app.
 
@@ -41,4 +49,4 @@ En **D:\Archivos VN All in One**, separados en **Capturas**, **Grabaciones** y *
 
 ## Requisitos
 
-Windows 10 22H2 o Windows 11. Los clips necesitan una NVIDIA compatible. Para guardar MP3 y MP4 necesitas FFmpeg Full: si falta, usa **Preparar FFmpeg.cmd**. La pantalla completa exclusiva puede impedir que se vea el filtro.
+Windows 10 22H2 o Windows 11. Los clips necesitan una NVIDIA compatible. El instalador incluye FFmpeg y FFprobe para guardar MP3 y MP4. La pantalla completa exclusiva puede impedir que se vea el filtro.

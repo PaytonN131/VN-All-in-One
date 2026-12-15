@@ -260,7 +260,7 @@ class ControlWindow : Window {
         audioClips=new AudioClips(this,ui,shortcuts);
         includeLuna=(CheckBox)ui.FindName("IncludeLuna");lunaStatus=(TextBlock)ui.FindName("LunaStatus");
         includeLuna.Checked+=delegate{UpdateLunaOptions();};includeLuna.Unchecked+=delegate{UpdateLunaOptions();};
-        lunaReading=new LunaReadingControls(ui);
+        lunaReading=new LunaReadingControls(ui,delegate{if(target==null||!Native.IsWindow(target.H))return false;uint pid;Native.GetWindowThreadProcessId(target.H,out pid);return pid==target.Pid;});
         sceneControls=new SceneControls(this,ui,()=>new SceneLook(amount.Value,brightness.Value,contrast.Value,saturation.Value,warmth.Value,gamma.Value,lunaPreferences.Current),audioClips,shortcuts,lunaPreferences);
         LoadSettings();UpdateFilters();
         restoreTargetTimer.Interval=TimeSpan.FromSeconds(1);

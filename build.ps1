@@ -9,11 +9,11 @@ $csc = Join-Path $vs 'MSBuild\Current\Bin\Roslyn\csc.exe'
 if (!(Test-Path -LiteralPath $csc)) { throw 'Falta el compilador C# de Visual Studio Build Tools (Roslyn).' }
 if ((Get-AuthenticodeSignature -LiteralPath $csc).Status -ne 'Valid') { throw 'No se pudo validar la firma del compilador C#.' }
 $fx = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
-$refs = @('System.dll','System.Core.dll','System.Xml.dll','System.Xaml.dll','System.Drawing.dll','System.Windows.Forms.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','WPF\WindowsFormsIntegration.dll') | ForEach-Object { '/r:' + (Join-Path $fx $_) }
+$refs = @('System.dll','System.Core.dll','System.Xml.dll','System.Xaml.dll','System.Drawing.dll','System.Web.Extensions.dll','System.Windows.Forms.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','WPF\WindowsFormsIntegration.dll') | ForEach-Object { '/r:' + (Join-Path $fx $_) }
 & "$root\build-capture.ps1" -OutputDirectory $out
-$sourceNames = @('VersionInfo.cs','NitidezVN.cs','GameAudio.cs','AudioClips.cs','SceneFiles.cs','SceneControls.cs','SceneEditor.cs','ActionSounds.cs','LunaOptions.cs','LunaReadingControls.cs','ImageStyles.cs','WindowDisplay.cs','PreparedScene.cs','Shortcuts.cs','CaptureFiles.cs','EditorLayout.cs')
+$sourceNames = @('VersionInfo.cs','NitidezVN.cs','GameAudio.cs','AudioClips.cs','SceneFiles.cs','SceneControls.cs','SceneEditor.cs','ActionSounds.cs','LunaOptions.cs','LunaReadingControls.cs','LunaSetup.cs','ImageStyles.cs','WindowDisplay.cs','PreparedScene.cs','Shortcuts.cs','CaptureFiles.cs','EditorLayout.cs')
 $sources = $sourceNames | ForEach-Object { Join-Path $root $_ }
-$options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/deterministic+','/langversion:5','/codepage:65001',"/pathmap:$root=/_/VN-All-in-One","/resource:$root\Interfaz.xaml,Interfaz.xaml","/win32icon:$root\assets\NitidezVN.ico","/win32manifest:$root\app.manifest")
+$options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/deterministic+','/langversion:5','/codepage:65001',"/pathmap:$root=/_/VN-All-in-One","/resource:$root\Interfaz.xaml,Interfaz.xaml","/resource:$root\integrations\luna\extra-reading.html,LunaExtraReading.html","/resource:$root\integrations\luna\reading-controls.html,LunaReadingController.html","/win32icon:$root\assets\NitidezVN.ico","/win32manifest:$root\app.manifest")
 & $csc $options "/out:$out\NitidezVN.exe" $refs $sources
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar Nitidez VN.' }
 if ($IncludeTestWindow) {
@@ -27,7 +27,7 @@ foreach ($name in @('NitidezVN.ico','CREDITOS.md')) {
     $to = Join-Path $assets $name
     if ([IO.Path]::GetFullPath($from) -ne [IO.Path]::GetFullPath($to)) { Copy-Item -LiteralPath $from -Destination $to -Force }
 }
-$inputs = @($sourceNames) + @('WindowCapture.cpp','Interfaz.xaml','app.manifest','assets/NitidezVN.ico','build.ps1','build-capture.ps1')
+$inputs = @($sourceNames) + @('WindowCapture.cpp','Interfaz.xaml','app.manifest','assets/NitidezVN.ico','build.ps1','build-capture.ps1','integrations/luna/extra-reading.html','integrations/luna/reading-controls.html')
 $inputHashes = @($inputs | ForEach-Object { [ordered]@{path=$_;sha256=(Get-FileHash -LiteralPath (Join-Path $root $_) -Algorithm SHA256).Hash.ToLowerInvariant()} })
 $compiler = Get-Item -LiteralPath $csc
 $nativeToolchain = Get-Content -LiteralPath (Join-Path $out 'native-toolchain.json') -Raw | ConvertFrom-Json

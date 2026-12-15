@@ -1,5 +1,17 @@
 # Historial de versiones
 
+## 4.8.5 — Preparar Luna desde Nitidez
+
+- Añade Preparar Luna y selección de LunaTranslator.exe desde la app, con detección de la carpeta y respaldo de los ajustes antes de instalar la personalización.
+- Configura brillo, contraste y color del texto y del fondo sin ejecutar scripts aparte.
+- Añade luces verdes y rojas para juego, Luna, preparación del brillo y FFmpeg, con una explicación de cada estado.
+- Marca Luna como opcional: no usarla no bloquea las otras funciones.
+- Incluye la corrección de grabación y las dependencias del paquete completo 4.8.4.
+
+## 4.8.4 — Grabación compatible y paquete completo
+
+- Corrige thread_queue_size para que se aplique a la salida y funcione con FFmpeg reciente.
+- Incluye FFmpeg Full 9.1 y FFprobe en un instalador por usuario, sin descargas adicionales al instalar.
 ## 4.8.3 — Luna sin controles sobre la novela
 
 - Mueve los ajustes de brillo, contraste y color de Luna al panel de Nitidez, para que no aparezcan sobre el juego ni en capturas y clips.

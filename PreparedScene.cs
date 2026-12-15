@@ -215,9 +215,9 @@ sealed class FastSceneRecording {
         try {
             string name="Nitidez-"+Guid.NewGuid().ToString("N");
             using(var pipe=new NamedPipeServerStream(name,PipeDirection.Out,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,0,32768))
-            using(var process=SceneFiles.Start("-nofind_stream_info -thread_queue_size 4 -f rawvideo -pixel_format bgra -video_size "+
-                Width+"x"+Height+" -framerate "+fps+" -i pipe:0 -nofind_stream_info -thread_queue_size 16 -f s16le -ar 44100 -ac 2 -i "+
-                SceneFiles.Quote(@"\\.\pipe\"+name)+" -map 0:v:0 -map 1:a:0 "+SceneFiles.CompatibleEncoding+" -g "+fps*2+" -surfaces 6 -zerolatency 1"+
+            using(var process=SceneFiles.Start("-nofind_stream_info -f rawvideo -pixel_format bgra -video_size "+
+                Width+"x"+Height+" -framerate "+fps+" -i pipe:0 -nofind_stream_info -f s16le -ar 44100 -ac 2 -i "+
+                SceneFiles.Quote(@"\\.\pipe\"+name)+" -map 0:v:0 -map 1:a:0 -thread_queue_size 16 "+SceneFiles.CompatibleEncoding+" -g "+fps*2+" -surfaces 6 -zerolatency 1"+
                 " -shortest -movflags +faststart -f mp4 "+SceneFiles.Quote(temp),true)) {
                 var errors=process.StandardError.ReadToEndAsync();process.BeginOutputReadLine();
                 var connected=pipe.WaitForConnectionAsync();

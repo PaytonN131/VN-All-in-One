@@ -13,8 +13,8 @@ using System.Reflection;
 static class AppInfo {
     public const string ProductName = "VN All-in-One";
     public const string DisplayName = "Nitidez VN";
-    public const string Version = "4.8.3.0";
-    public const string DisplayVersion = "4.8.3";
+    public const string Version = "4.8.5.0";
+    public const string DisplayVersion = "4.8.5";
     public const string Publisher = "PaytonN131";
     public const string Description = "Filtros de imagen, capturas y clips para novelas visuales";
     public const string Repository = "https://github.com/PaytonN131/VN-All-in-One";
